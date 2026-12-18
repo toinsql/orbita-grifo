@@ -1,0 +1,52 @@
+use std::{env, fs, path::PathBuf};
+fn main() {
+    if env::var("TARGET").unwrap() == "x86_64-pc-windows-gnu" {
+        println!("cargo:rerun-if-changed=windows.rc");
+        println!("cargo:rerun-if-changed=icon.ico");
+        let obj = PathBuf::from(env::var("OUT_DIR").unwrap()).join("icon.o");
+        assert!(std::process::Command::new("x86_64-w64-mingw32-windres")
+            .args(["-i", "windows.rc", "-O", "coff", "-o"])
+            .arg(&obj)
+            .status()
+            .unwrap()
+            .success());
+        println!("cargo:rustc-link-arg={}", obj.display());
+    }
+    let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../dist");
+    println!("cargo:rerun-if-changed=../dist");
+    let mut files = vec![root.join("index.html"),root.join("planet.svg"),root.join("cinema.png"),root.join("rooms.png")];
+    files.extend(
+        fs::read_dir(root.join("assets"))
+            .expect("Execute npm run build primeiro")
+            .map(|e| e.unwrap().path()),
+    );
+    let mut code =
+        String::from("fn assets(path:&str)->Option<(&'static str,&'static [u8])>{match path{");
+    for f in files {
+        let mime = match f.extension().unwrap().to_str().unwrap() {
+            "js" => "text/javascript",
+            "css" => "text/css",
+            "woff2" => "font/woff2",
+            "html" => "text/html; charset=utf-8",
+            "svg"=>"image/svg+xml","png"=>"image/png",
+            _ => continue,
+        };
+        let path = f
+            .strip_prefix(&root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        code += &format!(
+            "{:?}=>Some(({:?},include_bytes!({:?}))),",
+            format!("/{path}"),
+            mime,
+            f
+        );
+    }
+    code += "_=>None}}";
+    fs::write(
+        PathBuf::from(env::var("OUT_DIR").unwrap()).join("assets.rs"),
+        code,
+    )
+    .unwrap();
+}

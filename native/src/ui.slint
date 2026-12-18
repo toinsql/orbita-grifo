@@ -1,0 +1,107 @@
+import { LineEdit, ComboBox, Slider, CheckBox, TextEdit } from "std-widgets.slint";
+component Action inherits Rectangle {
+ in property<string> label;
+ in property<color> tint: #322b49;
+ callback click();
+ height: 36px; min-width: 76px;
+ background: tap.has-hover ? tint.brighter(20%) : tint;
+ border-radius: 9px;
+ Text {text: root.label; font-size:13px; font-weight:600; color:white; horizontal-alignment:center; vertical-alignment:center;}
+ tap:=TouchArea {clicked=>{root.click();}}
+}
+component Caption inherits Text {color:#c5bddb; font-size:13px; overflow:elide;}
+export component Mini inherits Window {
+ title:"Órbita • Tela"; always-on-top:true; background:#101016;
+ preferred-width:440px; preferred-height:260px;
+ in property<image> picture;
+ Image {source:root.picture;image-fit:contain;}
+}
+export component App inherits Window {
+ title:"Órbita Lite   •   Windows"; background:#111017;
+ preferred-width:960px;preferred-height:700px;
+ min-width:840px;min-height:640px;
+ icon:@image-url("../planet.png");
+ in-out property<string> name:"Luna";
+ in-out property<string> url;
+ in property<string> status:"Cole um convite ou crie uma sala para conversar.";
+ in property<bool> joined;
+ in property<bool> mic;
+ in property<bool> sharing;
+ in property<string> chat;
+ in property<[string]> inputs;
+ in property<[string]> outputs;
+ in property<[string]> sources; in property<[string]> apps;
+ in property<[string]> users;
+ in property<image> picture;
+ in property<bool> watching;
+ in-out property<float> level:100;
+ in-out property<float> game:100;
+ callback action(string);
+ callback send(string);
+ callback gain(int,float,float);
+ callback select-user(int);
+ out property<int> source: video.current-index;
+ out property<int> audio: audio-source.current-index;
+ out property<int> input: m.current-index;
+ out property<int> output: o.current-index;
+ VerticalLayout {
+ padding:22px; spacing:12px;
+ HorizontalLayout {spacing:10px;height:40px;
+ Image {source:@image-url("../planet.png");width:40px;}
+ Text {text:"Órbita";font-size:23px;font-weight:800;color:white;vertical-alignment:center;}
+ Caption {text:"LITE    /    BETA"; color:#b69afc;vertical-alignment:center;}
+ Rectangle {horizontal-stretch:1;}
+ Caption {text:root.status;vertical-alignment:center;color:#88e5c3;}
+ }
+ HorizontalLayout {spacing:8px;height:38px;
+ LineEdit {text<=>root.name;placeholder-text:"Nome";width:145px;}
+ LineEdit {text<=>root.url;placeholder-text:"Link de convite";horizontal-stretch:1;}
+ Action {label:"Entrar";tint:#7049de;click=>{root.action("join");}}
+ Action {label:"Criar sala";click=>{root.action("new");}}
+ Action {label:"Copiar";click=>{root.action("copy");}}
+ }
+ HorizontalLayout {spacing:18px;
+ Rectangle {background:#1d1b27;border-radius:15px;width:300px;
+ VerticalLayout {padding:16px;spacing:7px;
+ Caption {text:"MICROFONE";}
+ m:=ComboBox {model:root.inputs;selected(v)=>{root.action("input");}}
+ Caption {text:"SAÍDA DE ÁUDIO";}
+ o:=ComboBox {model:root.outputs;selected(v)=>{root.action("output");}}
+ Caption {text:"VOLUME INDIVIDUAL";}
+ member:=ComboBox {model:root.users;selected(v)=>{root.select-user(self.current-index);}}
+ Caption {text:"Voz   "+ round(root.level) + "%";}
+ Slider {maximum:200;value:root.level;changed(v)=>{root.level=v;root.gain(member.current-index,v,root.game);}}
+ Caption {text:"Transmissão   "+ round(root.game) + "%";}
+ Slider {maximum:200;value:root.game;changed(v)=>{root.game=v;root.gain(member.current-index,root.level,v);}}
+ HorizontalLayout {spacing:5px; Caption {text:"FONTE DE VÍDEO"; vertical-alignment:center;} Action {label:"Atualizar";click=>{root.action("refresh");}}}
+ video:=ComboBox {model:root.sources;}
+ Caption {text:"SOM DO APLICATIVO E SUBPROCESSOS";}
+ audio-source:=ComboBox {model:root.apps;}
+ Action {label:root.sharing?"Trocar fonte":"Compartilhar";tint:#6740c9;click=>{root.action("share");}}
+ if root.sharing: Action {label:"Parar transmissão";tint:#9f344b;click=>{root.action("stop");}}
+ Rectangle {vertical-stretch:1;}
+ }}
+ VerticalLayout {spacing:10px;
+ Rectangle {background:#201e30;border-radius:16px;vertical-stretch:1;
+ if root.watching: Image {source:root.picture;image-fit:contain;}
+ if !root.watching: VerticalLayout {alignment:center;spacing:10px;
+ Image {source:@image-url("../planet.png");height:75px;image-fit:contain;}
+ Text {text:root.joined?"Na chamada":"Encontre sua turma";color:white;font-size:20px;font-weight:700;horizontal-alignment:center;}
+ Caption {text:"Mídia via servidor • Sem criptografia de ponta a ponta";horizontal-alignment:center;}
+ }
+ }
+ HorizontalLayout {spacing:9px;
+ Action {label:root.mic?"Desligar microfone":"Ligar microfone";tint:root.mic?#196b58:#6740c9;click=>{root.action("mic");}}
+ Action {label:"Flutuante";click=>{root.action("mini");}}
+ Action {label:"Sair";tint:#95324c;click=>{root.action("exit");}}
+ }
+ Caption {text:"CONVERSA";}
+ TextEdit {text:root.chat;read-only:true;height:130px;}
+ HorizontalLayout {spacing:8px;
+ draft:=LineEdit {horizontal-stretch:1;placeholder-text:"Mensagem";accepted=>{root.send(self.text);self.text="";}}
+ Action {label:"Enviar";click=>{root.send(draft.text);draft.text="";}}
+ }
+ }
+ }
+ }
+}

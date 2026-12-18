@@ -1,5 +1,6 @@
 import { io } from "socket.io-client";
-export const socket = io({
+import { desktop, origin, profiles } from "./clients";
+export const socket = io(origin, {
   path: "/api/room",
   addTrailingSlash: false,
   transports: ["websocket"],
@@ -11,11 +12,65 @@ export const local = [null, null, null, null];
 let iceServers = [],
   refresh = () => {};
 socket.on("ice", (ice) => (iceServers = ice));
+let quality = 2;
+export function selectQuality(index) {
+  quality = index;
+}
+async function tune(p) {
+  if (!desktop || !local[2] || p.pc.signalingState !== "stable") return;
+  const sender = p.slots[2]?.sender;
+  if (!sender) return;
+  const params = sender.getParameters();
+  if (!params.encodings?.length) return;
+  const [, , fps, mbps] = profiles[quality];
+  Object.assign(params.encodings[0], {
+    maxBitrate: mbps * 1000000,
+    maxFramerate: fps,
+    scaleResolutionDownBy: 1,
+  });
+  params.degradationPreference = "balanced";
+  try {
+    await sender.setParameters(params);
+  } catch (e) {
+    console.warn("Ajuste automático de transmissão", e.name);
+  }
+}
+export async function shareInfo() {
+  let lines = [];
+  for (const p of peers.values()) {
+    if (p.relay) {
+      lines.push("Via servidor · qualidade reduzida");
+      continue;
+    }
+    const stats = await p.slots[2]?.sender.getStats().catch(() => null);
+    stats?.forEach((r) => {
+      if (r.type === "outbound-rtp" && r.frameWidth)
+        lines.push(
+          r.frameWidth +
+            "×" +
+            r.frameHeight +
+            " · " +
+            Math.round(r.framesPerSecond || 0) +
+            " fps",
+        );
+    });
+  }
+  return lines.join("  /  ") || "Aguardando conexão de mídia";
+}
 export function setTrack(i, t) {
-  if (local[i] !== t) local[i]?.stop();
+  if (local[i] === t) return;
+  if (i === 2 && local[i]) window.orbitaDesktop?.end?.();
+  if (i === 3) local[i]?.dispose?.();
+  local[i]?.stop();
   local[i] = t;
   relay();
-  for (const p of peers.values()) p.slots[i]?.sender.replaceTrack(t);
+  for (const p of peers.values())
+    p.slots[i]?.sender
+      .replaceTrack(t)
+      .then(() => {
+        if (i === 2) tune(p);
+      })
+      .catch((e) => console.warn(e.name));
   refresh();
 }
 export function track(id, i) {
@@ -67,6 +122,7 @@ export function reconcile(ids, render) {
       if (pc.connectionState === "failed") fallback(id, p);
       if (pc.connectionState === "connected") {
         p.relay = false;
+        tune(p);
         relay();
         refresh();
       }
@@ -118,8 +174,14 @@ function targets() {
 }
 function encode(t, i) {
   function send(data) {
-    if (socket.connected && data.byteLength <= 180000 && local[i] === t)
-      socket.volatile.emit("frame", { ids: targets(), i, data });
+    if (socket.connected && data.byteLength <= 180000 && local[i] === t) {
+      if (socket.io.engine.writeBuffer.length > 16) return;
+      (i === 0 || i === 3 ? socket : socket.volatile).emit("frame", {
+        ids: targets(),
+        i,
+        data,
+      });
+    }
   }
   const stream = new MediaStream([t]);
   if (t.kind === "audio") {

@@ -1,0 +1,6 @@
+{
+ "name":"orbita-desktop",
+ "productName":"Órbita",
+ "version":"3.0.0",
+ "main":"main.cjs"
+}

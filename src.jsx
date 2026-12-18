@@ -1,3 +1,7 @@
+import { Groups } from "./Groups";
+import { startDesktopAudio } from "./Mixer";
+import { Cat, Wardrobe } from "./Cat";
+import { layout } from "./seats";
 import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -35,6 +39,12 @@ import "@fontsource-variable/manrope";
 import "./style.css";
 import { draw } from "./art";
 import { socket, relaying, reconcile, track, local, setTrack } from "./call";
+import { desktop, phone, origin, constraints, nativeScreen } from "./clients";
+import { selectQuality } from "./call";
+import { Join, Quality, Rate, SharePicker } from "./ClientTools";
+import { Lounge, World, Ink } from "./Lounge";
+import { Devices, Player, Volumes, thumbnail } from "./Mixer";
+import { PictureInPicture2, RefreshCw, Link2 } from "lucide-react";
 import { YouTube } from "./youtube";
 const params = new URLSearchParams(location.search);
 const space =
@@ -42,7 +52,11 @@ const space =
   localStorage.group ||
   crypto.randomUUID();
 if (!localStorage.profile) {
-  const avatar = params.has("grupo") ? 1 + Math.floor(Math.random() * 5) : 0;
+  const avatar = phone
+    ? 1 + Math.floor(Math.random() * 5)
+    : params.has("grupo")
+      ? 1 + Math.floor(Math.random() * 5)
+      : 0;
   localStorage.profile = JSON.stringify({
     name: ["Luna", "Sol", "Kiwi", "Mochi", "Sky", "Pipoca"][avatar],
     avatar,
@@ -52,9 +66,7 @@ localStorage.group = space;
 let wanted = params.get("sala") || "cine",
   active = null;
 function address(id) {
-  return (
-    location.origin + location.pathname + "?grupo=" + space + "&sala=" + id
-  );
+  return origin + "/" + "?grupo=" + space + "&sala=" + id;
 }
 const colors = [
   "#bba0ff",
@@ -66,7 +78,8 @@ const colors = [
 ];
 const icons = [Clapperboard, Coffee, Gamepad2],
   themes = ["Noite lilás", "Aurora", "Pôr do sol"];
-function Avatar({ n = 0 }) {
+function Avatar({ n = 0, photo }) {
+  if (photo) return <img alt="" className="avatar" src={photo} />;
   const base = colors[n],
     d = "#22152e";
   return (
@@ -221,48 +234,25 @@ function Stream({ t, audio = false, muted = false }) {
     <video ref={ref} muted playsInline autoPlay />
   );
 }
-function Chair({ i, p, msg, click }) {
+function Chair({ spot, i, p, msg, click }) {
   const me = p?.id === socket.id;
   return (
     <button
       className={"chair " + (p ? "taken" : "")}
-      style={{
-        left: 19.7 + (i % 4) * 20.2 + "%",
-        top: (i < 4 ? 62.6 : 83.6) + "%",
-      }}
+      style={spot}
       onClick={click}
       title={p ? p.name : "Sentar no lugar " + (i + 1)}
     >
-      <svg viewBox="0 0 84 64" shapeRendering="crispEdges">
-        <ellipse cx="42" cy="58" rx="41" ry="6" fill="#120a2477" />
-        <path
-          fill="#180e30"
-          d="M6 59V47H2V31h5V10h4V5h6V2h50v3h6v5h4v21h5v16h-4v12h-7v4h-9v-4H21v4h-9v-4Z"
-        />
-        <path fill="#543176" d="M10 39V11h4V7h5V5h46v2h5v4h4v28Z" />
-        <path fill="#9260ba" d="M12 28V10h4V8h52v2h4v18h-3V13H15v15Z" />
-        <path fill="#74479d" d="M17 13h50v22H17Z" />
-        <path fill="#623a88" d="M19 29h46v6H19zM29 20h4v3h-4zm22 0h4v3h-4z" />
-        <path fill="#42245f" d="M9 43h66v13H9Z" />
-        <path fill="#9867c7" d="M19 36h46v8H19Z" />
-        <path fill="#704297" d="M19 43h46v6H19Z" />
-        {[5, 63].map((x) => (
-          <g transform={"translate(" + x + " 30)"} key={x}>
-            <rect width="16" height="23" fill="#3b2157" />
-            <rect width="16" height="15" fill="#603489" />
-            <rect width="16" height="6" fill="#af78da" />
-            <rect x="2" width="11" height="2" fill="#f1aaea" />
-          </g>
-        ))}
-      </svg>
       {p ? (
         <>
           {p.cam ? (
             <div className="face">
               <Stream t={track(p.id, 1)} />
             </div>
+          ) : p.photo ? (
+            <img className="avatar" src={p.photo} />
           ) : (
-            <Avatar n={p.avatar} />
+            <Cat p={p} dir={0} head />
           )}
           <span className={me ? "tag me" : "tag"}>
             {p.mic ? <Mic /> : <MicOff />}
@@ -278,6 +268,9 @@ function Chair({ i, p, msg, click }) {
 }
 const emojis = Array.from("😂😍🥹😎🤩😅😭😮😴🥳😺👻💜🔥👏👍🎉🍿🎮✨");
 function App() {
+  const [walking, walk] = useState(false),
+    [item, place] = useState(-1);
+
   const [room, R] = useState(null),
     [rooms, list] = useState([]),
     [panel, P] = useState(""),
@@ -310,6 +303,9 @@ function App() {
     people = Object.values(room?.people || {}),
     id = socket.id,
     me = room?.people[id];
+  const mode = room?.mode || "scene",
+    scene = room?.scene ?? 1,
+    geo = layout(scene);
   const reset = () => {
     for (let i = 0; i < 4; i++) setTrack(i, null);
     reconcile([], () => {});
@@ -340,6 +336,13 @@ function App() {
       }
     });
     socket.on("created", join);
+    socket.on("position", (id, pos) =>
+      R((r) =>
+        !r?.people[id]
+          ? r
+          : { ...r, people: { ...r.people, [id]: { ...r.people[id], pos } } },
+      ),
+    );
     socket.on("errorMsg", toast);
     socket.on("state", (v) => {
       if (active !== v.id) {
@@ -348,7 +351,7 @@ function App() {
         last.current = null;
       }
       active = v.id;
-      history.replaceState(null, "", address(active));
+      history.replaceState(null, "", new URL(address(active)).search);
       if (v.media?.owner !== socket.id) {
         setTrack(2, null);
         setTrack(3, null);
@@ -395,35 +398,59 @@ function App() {
     setTrack(3, null);
     socket.emit("media", null);
   }
-  async function toggle(i) {
+  async function toggle(i, quality, native = false, replace = false) {
     if (busy.current[i]) return;
     if (i === 2 && media?.type === "android" && media.owner === socket.id)
       return stopShare();
     const key = ["mic", "cam", "screen"][i];
-    if (local[i]) {
+    if (local[i] && !replace) {
       if (i === 2) return stopShare();
       setTrack(i, null);
       socket.emit("profile", { [key]: false });
       return;
     }
+    if (i === 2 && desktop && quality === undefined)
+      return open("Qualidade da transmissão");
+    if (i === 2 && phone) {
+      socket.off("castCode");
+      socket.once("castCode", (code) => {
+        window.prompt("orbita-projection", code);
+      });
+      socket.emit("castTicket");
+      return;
+    }
+    if (i === 2 && desktop) selectQuality(quality);
     const start = active;
     busy.current[i] = true;
     try {
-      if (i === 2 && !navigator.mediaDevices?.getDisplayMedia)
+      if (i === 2 && !native && !navigator.mediaDevices?.getDisplayMedia)
         return open("Compartilhar tela");
       const stream =
         i === 2
-          ? await navigator.mediaDevices.getDisplayMedia({
-              video: true,
-              audio:
-                !/Android|iPhone|iPad/i.test(navigator.userAgent) &&
-                navigator.maxTouchPoints < 2,
-            })
+          ? native
+            ? await nativeScreen()
+            : await navigator.mediaDevices.getDisplayMedia(
+                desktop
+                  ? constraints(quality)
+                  : {
+                      video: true,
+                      audio:
+                        !/Android|iPhone|iPad/i.test(navigator.userAgent) &&
+                        navigator.maxTouchPoints < 2,
+                    },
+              )
           : await navigator.mediaDevices.getUserMedia(
               i
-                ? { video: { width: 640, height: 480 } }
+                ? {
+                    video: {
+                      deviceId: localStorage.videoinput || undefined,
+                      width: 640,
+                      height: 480,
+                    },
+                  }
                 : {
                     audio: {
+                      deviceId: localStorage.audioinput || undefined,
                       noiseSuppression: noise,
                       echoCancellation: true,
                       autoGainControl: true,
@@ -435,12 +462,20 @@ function App() {
         return;
       }
       const t = i ? stream.getVideoTracks()[0] : stream.getAudioTracks()[0];
+      if (i === 2 && desktop) t.contentHint = "motion";
       setTrack(i, t);
       t.onended = () => {
-        if (t === local[i]) toggle(i);
+        if (t === local[i]) {
+          if (native)
+            toast(
+              "Captura encerrada. Confira o FFmpeg, a placa NVIDIA e o limite de 4K.",
+            );
+          toggle(i);
+        }
       };
       if (i === 2) {
-        setTrack(3, stream.getAudioTracks()[0] || null);
+        const game = desktop && !native ? startDesktopAudio(toast) : null;
+        setTrack(3, game || stream.getAudioTracks()[0] || null);
         socket.emit("media", { type: "screen" });
       } else socket.emit("profile", { [key]: true });
     } catch (error) {
@@ -495,14 +530,23 @@ function App() {
   };
   return (
     <div className="app">
+      {desktop && <SharePicker />}
       {panel && <div className="shade" onClick={() => P("")} />}
       <aside className={panel === "rooms" ? "show" : ""}>
         <div className="brand">
-          <span>
-            <Orbit />
-          </span>
+          <img width="40" src="/planet.svg" alt="" />
           Órbita
         </div>
+        {(desktop || phone) && (
+          <button
+            className="joinLink"
+            onClick={() => open("Entrar por convite")}
+          >
+            <Link2 />
+            Entrar por convite
+          </button>
+        )}
+        <Groups group={space} />
         <div className="section">
           Salas
           <Btn label="Criar sala" onClick={() => open("Criar sala")}>
@@ -536,7 +580,7 @@ function App() {
                         open(p.id === id ? "Meu perfil" : "Participantes")
                       }
                     >
-                      <Avatar n={p.avatar} />
+                      <Avatar n={p.avatar} photo={p.photo} />
                       <b>
                         {p.name}
                         {p.id === id && <em> (você)</em>}
@@ -555,7 +599,7 @@ function App() {
         <div className="account">
           <button onClick={() => open("Meu perfil")}>
             <span className="pic">
-              <Avatar n={profile.avatar} />
+              <Avatar n={profile.avatar} photo={profile.photo} />
             </span>
             <b>
               {profile.name}
@@ -572,6 +616,15 @@ function App() {
           <Btn label="Salas" className="mobile" onClick={() => P("rooms")}>
             <Menu />
           </Btn>
+          {(desktop || phone) && (
+            <Btn
+              className="joinTop"
+              label="Entrar por convite"
+              onClick={() => open("Entrar por convite")}
+            >
+              <Link2 />
+            </Btn>
+          )}
           {room && (
             <>
               <button className="title" onClick={() => open("Editar sala")}>
@@ -581,7 +634,7 @@ function App() {
               </button>
               <button className="count" onClick={() => open("Participantes")}>
                 <Users />
-                {people.length}/8
+                {people.length}/{room.capacity || 8}
               </button>
               <button
                 className="invite"
@@ -603,78 +656,153 @@ function App() {
         </header>
         {room ? (
           <>
+            <Lounge
+              key={room.id}
+              {...{ room, walking, walk, item, place, toast }}
+            />
             <div className="middle">
-              <div className={"scene theme" + room.theme}>
-                <Art />
-                <div className={"screen " + (full ? "full" : "")}>
-                  {!media ? (
-                    <>
-                      <Art sky />
-                      <div className="hero">
-                        <h1>Assistir juntos</h1>
-                        <div>
-                          <button onClick={() => open("YouTube")}>
-                            <svg viewBox="0 0 24 18">
-                              <rect
-                                width="24"
-                                y="1"
-                                height="16"
-                                rx="5"
-                                fill="#f22"
-                              />
-                              <path fill="white" d="M10 5v8l7-4z" />
-                            </svg>
-                            YouTube
-                          </button>
-                          <button onClick={() => toggle(2)}>
-                            <MonitorUp />
-                            Compartilhar tela
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  ) : media.type === "android" ? (
-                    <PhoneScreen owner={media.owner} />
-                  ) : media.type === "screen" ? (
-                    <Stream t={track(media.owner, 2)} />
-                  ) : (
-                    <YouTube key={media.video} media={media} toast={toast} />
-                  )}
-                  <div className="tools">
-                    {media && (
-                      <Btn label="Encerrar transmissão" onClick={stopShare}>
-                        <X />
-                      </Btn>
-                    )}
-                    <Btn
-                      label={full ? "Reduzir" : "Ampliar telão"}
-                      onClick={() => G(!full)}
-                    >
-                      {full ? <Minimize /> : <Maximize />}
-                    </Btn>
+              <div
+                className={
+                  "scene theme" +
+                  room.theme +
+                  " " +
+                  mode +
+                  (mode === "scene" ? " painted" : "")
+                }
+              >
+                {mode === "scene" && (
+                  <div className="illustration" style={geo.art} />
+                )}
+                {mode === "normal" ? (
+                  <div className="tiles">
+                    {people.map((p) => (
+                      <button
+                        key={p.id}
+                        onClick={() =>
+                          open(p.id === id ? "Meu perfil" : "Participantes")
+                        }
+                      >
+                        {p.cam ? (
+                          <Stream t={track(p.id, 1)} />
+                        ) : (
+                          <Avatar n={p.avatar} photo={p.photo} />
+                        )}
+                        <b>
+                          {p.name} {p.mic ? "•" : " (mudo)"}
+                        </b>
+                      </button>
+                    ))}
                   </div>
-                </div>
-                {Array.from({ length: 8 }, (_, i) => {
-                  const p = people.find((x) => x.seat === i);
-                  return (
-                    <Chair
-                      key={i}
-                      i={i}
-                      p={p}
-                      msg={
-                        p &&
-                        room.chat.findLast(
-                          (m) => m.id === p.id && now - m.time < 6500,
-                        )
-                      }
-                      click={() =>
-                        p
-                          ? open(p.id === id ? "Meu perfil" : "Participantes")
-                          : socket.emit("seat", i)
-                      }
+                ) : (
+                  (walking || mode === "hotel") && (
+                    <World
+                      {...{ room, walking, item, now }}
+                      avatar={(p) => <Avatar n={p.avatar} photo={p.photo} />}
                     />
-                  );
-                })}
+                  )
+                )}
+                {(mode === "scene" || media) && (
+                  <div
+                    style={mode === "scene" && !full ? geo.tv : undefined}
+                    className={"screen " + (full ? "full" : "")}
+                  >
+                    {!media ? (
+                      <>
+                        <div className="hero">
+                          <h1>Assistir juntos</h1>
+                          <div>
+                            <button onClick={() => open("YouTube")}>
+                              <svg viewBox="0 0 24 18">
+                                <rect
+                                  width="24"
+                                  y="1"
+                                  height="16"
+                                  rx="5"
+                                  fill="#f22"
+                                />
+                                <path fill="white" d="M10 5v8l7-4z" />
+                              </svg>
+                              YouTube
+                            </button>
+                            <button onClick={() => toggle(2)}>
+                              <MonitorUp />
+                              Compartilhar tela
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    ) : media.type === "android" ? (
+                      <PhoneScreen owner={media.owner} />
+                    ) : media.type === "screen" ? (
+                      <Stream t={track(media.owner, 2)} />
+                    ) : (
+                      <YouTube key={media.video} media={media} toast={toast} />
+                    )}
+                    {desktop && local[2] && <Rate />}
+                    {["screen", "android"].includes(media?.type) && (
+                      <Ink key={media.owner} media={media} />
+                    )}
+                    <div className="tools">
+                      {local[2] && (
+                        <Btn
+                          label="Trocar tela"
+                          onClick={() => toggle(2, undefined, false, true)}
+                        >
+                          <RefreshCw />
+                        </Btn>
+                      )}
+                      {media?.type === "screen" &&
+                        document.pictureInPictureEnabled && (
+                          <Btn
+                            label="Janela flutuante"
+                            onClick={() =>
+                              document
+                                .querySelector(".screen video")
+                                ?.requestPictureInPicture()
+                                .catch(() => toast("Vídeo indisponível"))
+                            }
+                          >
+                            <PictureInPicture2 />
+                          </Btn>
+                        )}
+                      {media && (!media.owner || media.owner === id) && (
+                        <Btn label="Encerrar transmissão" onClick={stopShare}>
+                          <X />
+                        </Btn>
+                      )}
+                      <Btn
+                        label={full ? "Reduzir" : "Ampliar telão"}
+                        onClick={() => G(!full)}
+                      >
+                        {full ? <Minimize /> : <Maximize />}
+                      </Btn>
+                    </div>
+                  </div>
+                )}
+                {mode === "scene" &&
+                  !walking &&
+                  geo.seats.map((spot, i) => {
+                    const p = people.find((x) => x.seat === i);
+                    return (
+                      <Chair
+                        spot={spot}
+                        key={i}
+                        i={i}
+                        p={p}
+                        msg={
+                          p &&
+                          room.chat.findLast(
+                            (m) => m.id === p.id && now - m.time < 6500,
+                          )
+                        }
+                        click={() =>
+                          p
+                            ? open(p.id === id ? "Meu perfil" : "Participantes")
+                            : socket.emit("seat", i)
+                        }
+                      />
+                    );
+                  })}
               </div>
             </div>
             <footer>
@@ -739,9 +867,13 @@ function App() {
               .filter((p) => p.id !== id)
               .map((p) => (
                 <React.Fragment key={p.id}>
-                  <Stream audio t={track(p.id, 0)} muted={quiet || !p.mic} />
-                  <Stream
-                    audio
+                  <Player
+                    slot={p.id + 0}
+                    t={track(p.id, 0)}
+                    muted={quiet || !p.mic}
+                  />
+                  <Player
+                    slot={p.id + 3}
                     t={track(p.id, 3)}
                     muted={quiet || media?.owner !== p.id}
                   />
@@ -837,7 +969,12 @@ function App() {
       )}
       {dialog && (
         <Modal
+          change={(i) => toggle(i, undefined, false, true)}
           {...{ dialog, profile, room, people, noise, filter, toast }}
+          start={(index, native) => {
+            D("");
+            toggle(2, index, native, true);
+          }}
           close={() => D("")}
           save={(p) => {
             B(p);
@@ -855,7 +992,9 @@ function App() {
   );
 }
 function Modal({
+  change,
   dialog: d,
+  start,
   profile,
   room,
   people,
@@ -865,6 +1004,9 @@ function Modal({
   close,
   save,
 }) {
+  const [shirt, wear] = useState(profile.shirt || 0),
+    [hat, accessory] = useState(profile.hat || 0);
+  const [photo, setPhoto] = useState(profile.photo || "");
   const edit = d === "Editar sala",
     custom = edit || d === "Criar sala",
     yt = d === "YouTube",
@@ -897,7 +1039,7 @@ function Modal({
           name,
           theme: choice,
         });
-      else save({ name: name.trim(), avatar: choice });
+      else save({ name: name.trim(), avatar: choice, photo, shirt, hat });
     }
     close();
   }
@@ -915,7 +1057,11 @@ function Modal({
             <X />
           </Btn>
         </h2>
-        {d === "Compartilhar tela" ? (
+        {d === "Entrar por convite" ? (
+          <Join toast={toast} />
+        ) : d === "Qualidade da transmissão" ? (
+          <Quality start={start} />
+        ) : d === "Compartilhar tela" ? (
           <PhoneHelp toast={toast} close={close} />
         ) : invite ? (
           <>
@@ -933,7 +1079,8 @@ function Modal({
               className="primary"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(address(room.id));
+                  if (phone) window.prompt("orbita-copy", address(room.id));
+                  else await navigator.clipboard.writeText(address(room.id));
                   toast("Link copiado!");
                 } catch {
                   toast("Selecione o link para copiar.");
@@ -946,10 +1093,13 @@ function Modal({
           </>
         ) : d === "Participantes" ? (
           people.map((p) => (
-            <div className="row" key={p.id}>
-              <Avatar n={p.avatar} />
-              {p.name}
-              {p.mic ? <Mic /> : <MicOff />}
+            <div key={p.id}>
+              <div className="row">
+                <Avatar n={p.avatar} photo={p.photo} />
+                {p.name}
+                {p.mic ? <Mic /> : <MicOff />}
+              </div>
+              {p.id !== socket.id && <Volumes p={p} room={room} />}
             </div>
           ))
         ) : (
@@ -964,6 +1114,30 @@ function Modal({
                 onChange={(e) => set(e.target.value)}
               />
             </label>
+            {personal && (
+              <Wardrobe avatar={choice} {...{ shirt, hat, wear, accessory }} />
+            )}
+            {personal && (
+              <div className="devices">
+                <label>
+                  Foto do personagem
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) =>
+                      thumbnail(e.target.files[0])
+                        .then(setPhoto)
+                        .catch(() => toast("Escolha uma imagem de até 8 MB."))
+                    }
+                  />
+                </label>
+                {photo && (
+                  <button type="button" onClick={() => setPhoto("")}>
+                    <img width="40" src={photo} /> Remover foto
+                  </button>
+                )}
+              </div>
+            )}
             {personal && (
               <div className="choices">
                 {colors.map((v, i) => (
@@ -981,6 +1155,7 @@ function Modal({
             )}
             {settings && (
               <>
+                <Devices change={change} toast={toast} />
                 <button type="button" className="row" onClick={filter}>
                   <AudioLines />
                   Supressão de ruído{" "}

@@ -6,3 +6,7 @@ dist/
 *.keystore
 *.idsig
 *.log
+desktop/target/
+phone/out/
+native/target/
+native/Orbita-Lite-Setup.exe

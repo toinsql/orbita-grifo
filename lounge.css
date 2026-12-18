@@ -1,0 +1,526 @@
+.lounge,
+.pens,
+.lounge form,
+.reactions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.lounge {
+  margin: 0 auto 12px;
+  justify-content: center;
+  max-width: 100%;
+  flex-wrap: wrap;
+  padding: 0 8px;
+  font-size: 12px;
+  position: relative;
+  z-index: 4;
+}
+.lounge button,
+.lounge select,
+.devices select,
+.pens button,
+.fly input {
+  border: 1px solid #ffffff12;
+  background: #22212e;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: #e5dff6;
+  font: inherit;
+  max-width: 100%;
+}
+.lounge button:hover,
+.lounge button.chosen {
+  background: #493578;
+  color: white;
+  border-color: #a482ff69;
+}
+.lounge svg,
+.pens svg {
+  width: 16px;
+  height: 16px;
+}
+.fly {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding: 16px;
+  width: min(320px, 94vw);
+  background: #211f2f;
+  border: 1px solid #ffffff16;
+  box-shadow: 0 12px 45px #0009;
+  border-radius: 18px;
+  z-index: 8;
+}
+.fly strong {
+  font-size: 14px;
+}
+.fly .close-fly {
+  float: right;
+  padding: 2px 9px;
+  font-size: 18px;
+}
+.reactions {
+  flex-wrap: wrap;
+  margin: 14px 0;
+  font-size: 20px;
+}
+.dm-log {
+  max-height: 27vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  overflow-wrap: anywhere;
+}
+.dm-log p {
+  margin: 6px 0;
+}
+.fly input {
+  flex: 1;
+}
+.illustration,
+.world,
+.tiles {
+  position: absolute;
+  inset: 0;
+  border-radius: 19px;
+}
+.illustration {
+  background-image:
+    linear-gradient(0deg, #0d081e77, transparent 50%), url("/rooms.png");
+  background-size:
+    100% 100%,
+    301% 301%;
+  background-repeat: no-repeat;
+}
+.scene .screen:not(.full) {
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 4px #191521,
+    0 8px 30px #0008;
+  z-index: 2;
+}
+.scene .screen.full {
+  z-index: 30;
+}
+.scene .screen .hero {
+  background: linear-gradient(135deg, #171423, #322455);
+}
+.scene .screen canvas.ink {
+  inset: 0;
+  margin: auto;
+  touch-action: none;
+  filter: none;
+  image-rendering: auto;
+}
+.pens {
+  position: absolute;
+  bottom: 5px;
+  left: 6px;
+  gap: 5px;
+}
+.pens button {
+  font-size: 11px;
+  padding: 5px;
+}
+.pens button[title^="Cor"] {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}
+.devices {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.devices label {
+  display: grid;
+  gap: 5px;
+}
+.devices input[type="range"] {
+  padding: 0;
+  accent-color: #9873ff;
+  height: 20px;
+}
+.devices button {
+  background: #473471;
+}
+.devices .selected {
+  background: #206b53;
+}
+img.avatar {
+  border-radius: 50%;
+  object-fit: cover;
+  aspect-ratio: 1;
+}
+
+.chair {
+  border-radius: 24px 24px 15px 15px;
+  background: linear-gradient(#534665cd, #251d35ed);
+  border: 1px solid #ffffff28;
+  box-shadow: 0 7px 12px #10082155;
+}
+.chair:hover {
+  background: #6c569bba;
+}
+.chair .avatar {
+  width: 52%;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 45%), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 10px;
+}
+.tiles button {
+  flex-direction: column;
+  position: relative;
+  background: #242130;
+  color: #ddd6f6;
+  border-radius: 18px;
+  overflow: hidden;
+}
+.tiles button video {
+  object-fit: contain;
+}
+.tiles button b {
+  z-index: 1;
+  background: #131022bb;
+  padding: 4px 9px;
+  border-radius: 8px;
+  max-width: 94%;
+}
+.tiles .avatar {
+  width: min(70px, 48%);
+  height: auto;
+}
+.normal .screen:not(.full) {
+  inset: 0 0 auto;
+  width: 100%;
+  height: 70%;
+}
+.normal:has(.screen) .tiles {
+  top: 72%;
+  display: flex;
+  overflow-x: auto;
+}
+.normal:has(.screen) .tiles button {
+  min-width: 100px;
+  flex: 1;
+}
+.world button {
+  position: absolute;
+  width: 9%;
+  height: 4%;
+  transform: translate(-50%, -50%);
+  padding: 0;
+}
+.world.iso {
+  background: radial-gradient(ellipse at 50% 65%, #483367, #191625 74%);
+  overflow: hidden;
+}
+.iso button {
+  width: 6.8%;
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 1px;
+  transform: translate(-50%, -50%) scaleY(0.76) rotate(45deg);
+  background: #7561a4;
+  border: 1px solid #433562;
+  box-shadow: 3px 3px #42315d;
+}
+.iso button:nth-child(even) {
+  background: #6f5a9b;
+}
+.iso button:hover {
+  background: #b29bea;
+}
+.iso button span {
+  transform: rotate(-45deg) scaleY(1.3);
+  font-size: 3cqw;
+}
+.walker {
+  pointer-events: none;
+  position: absolute;
+  width: 8%;
+  transform: translate(-50%, -78%);
+  transition:
+    left 0.16s,
+    top 0.16s;
+  text-align: center;
+}
+.walker .avatar {
+  width: 100%;
+  height: auto;
+}
+.walker b,
+.walker span {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #140d29d9;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: clamp(10px, 1.4cqw, 14px);
+  max-width: 26cqw;
+}
+.walker span {
+  bottom: 105%;
+  background: white;
+  color: #171421;
+  width: max-content;
+  overflow-wrap: anywhere;
+  max-height: 70px;
+  overflow: hidden;
+}
+.hotel .screen:not(.full) {
+  width: 36%;
+  left: 32%;
+  top: 2%;
+  height: 24%;
+  z-index: 25;
+}
+.dance {
+  animation: dance 0.36s infinite alternate;
+}
+@keyframes dance {
+  from {
+    transform: rotate(-18deg);
+  }
+  to {
+    transform: translateY(-15%) rotate(18deg);
+  }
+}
+@media (max-width: 670px) {
+  .lounge {
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .lounge button,
+  .lounge select {
+    padding: 6px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  .iso button {
+    transform: translate(-50%, -50%) scaleY(1.5) rotate(45deg);
+  }
+  .lounge > button:nth-child(-n + 3) svg {
+    display: none;
+  }
+  .walker {
+    width: 11%;
+  }
+  .scene .screen .tools button {
+    padding: 5px;
+  }
+  .tools svg {
+    min-width: 14px;
+    min-height: 14px;
+  }
+  .fly {
+    right: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.scene.painted {
+  width: min(100cqw, 150cqh);
+  height: auto;
+  aspect-ratio: 3/2;
+  flex: none;
+}
+.scene.painted .screen:not(.full) {
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+}
+.painted .screen:not(.full) .hero {
+  background: linear-gradient(#150e1a18, #0003);
+  gap: 1cqw;
+}
+.painted .screen:not(.full) .hero h1 {
+  font-size: 2.55cqw;
+}
+.painted .screen:not(.full) .hero button {
+  font-size: 1.46cqw;
+  padding: 0.85cqw 1cqw;
+  gap: 0.5cqw;
+}
+.painted .screen:not(.full) .hero svg {
+  width: 1.9cqw;
+  height: 1.9cqw;
+}
+.painted .chair,
+.painted .chair:hover {
+  background: none;
+  box-shadow: none;
+  border: none;
+  transform: translate(-50%, -32%);
+  border-radius: 18%;
+  height: auto;
+}
+.painted .chair .sit {
+  opacity: 0;
+  top: 45%;
+  background: #0e0b197d;
+  border-radius: 50%;
+  padding: 0.5cqw;
+  color: #fff;
+  width: 3cqw;
+  height: 3cqw;
+}
+.painted .chair:is(:focus-visible, :hover) .sit {
+  opacity: 1;
+}
+.painted .chair .tag {
+  font-size: 1.15cqw;
+  padding: 0.16cqw 0.45cqw;
+  top: 53%;
+  max-width: 108%;
+  border: 0;
+  gap: 0.2cqw;
+}
+.painted .chair .tag svg {
+  width: 1.2cqw;
+  height: 1.2cqw;
+}
+.painted .chair .cat,
+.painted .chair .avatar,
+.painted .chair .face {
+  position: absolute;
+  width: 83%;
+  height: 78%;
+  bottom: 62%;
+  filter: drop-shadow(0 0.45cqw 0.5cqw #1a0b1f66);
+  clip-path: ellipse(67% 64% at 50% 32%);
+}
+.painted .chair .avatar,
+.painted .chair .face {
+  width: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.painted .chair .bubble {
+  bottom: 145%;
+  top: auto;
+  z-index: 5;
+}
+.painted .chair:has(.bubble) {
+  z-index: 4;
+}
+.cat {
+  width: 100%;
+  height: auto;
+}
+.walker .cat {
+  filter: drop-shadow(0 0.45cqw #20173377);
+}
+.walker .paw {
+  animation: stride 0.13s steps(2) 2 alternate;
+}
+.walker .paw:nth-of-type(2) {
+  animation-direction: alternate-reverse;
+}
+@keyframes stride {
+  to {
+    transform: translateY(-3px);
+  }
+}
+.wardrobe,
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wardrobe .cat {
+  width: 92px;
+}
+.swatches {
+  margin: 8px 0 10px;
+}
+.swatches button {
+  width: 24px;
+  height: 24px;
+}
+.wardrobe select {
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+@media (max-width: 580px) {
+  .painted .chair .tag {
+    font-size: 1.7cqw;
+    max-width: 140%;
+  }
+  .painted .chair .tag svg {
+    display: none;
+  }
+  .painted .screen:not(.full) .hero button {
+    font-size: 1.8cqw;
+  }
+  .painted .screen:not(.full) .tools button {
+    padding: 1px;
+  }
+  .painted .screen:not(.full) .tools svg {
+    min-height: 10px;
+    min-width: 10px;
+  }
+  .painted .chair .bubble {
+    font-size: 2.5cqw;
+  }
+}
+.world .loft {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.world.iso button,
+.world.iso button:nth-child(even) {
+  background: none;
+  box-shadow: none;
+  transform: translate(-50%, -50%);
+  border: 0;
+  width: 9.6%;
+  height: 7.3%;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.world.iso button:hover {
+  background: #ffeda347;
+}
+.world.iso button span {
+  transform: none;
+  font-size: 2.9cqw;
+}
+.walker {
+  width: 7%;
+  transform: translate(-50%, -93%);
+}
+.walker b {
+  font-size: clamp(8px, 1.35cqw, 14px);
+}
+.scene.hotel {
+  aspect-ratio: 1.38;
+  width: min(100cqw, 138cqh);
+  height: auto;
+  flex: none;
+}
+.painted .chair .cat {
+  bottom: 55%;
+  clip-path: polygon(0 0, 100% 0, 100% 99%, 65% 93%, 30% 93%, 0 100%);
+}
+.painted .screen:not(.full) .hero button {
+  white-space: nowrap;
+}
+.painted .screen:not(.full) .tools {
+  top: 0.5cqw;
+  right: 0.5cqw;
+}
+.world.iso {
+  background: radial-gradient(#503254, #211735 65%, #1a1829);
+}
