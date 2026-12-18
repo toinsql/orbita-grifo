@@ -1,6 +1,6 @@
 {
  "name":"orbita-desktop",
- "productName":"Órbita",
- "version":"3.0.0",
+ "productName":"Concord Sky",
+ "version":"3.1.0",
  "main":"main.cjs"
 }
