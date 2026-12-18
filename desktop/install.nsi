@@ -20,18 +20,24 @@ Section "Concord Sky"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File /r "Orbita\*"
+  WriteRegStr HKCU "Software\Classes\concordsky" "" "URL:Concord Sky"
+  WriteRegStr HKCU "Software\Classes\concordsky" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\concordsky\shell\open\command" "" '"$INSTDIR\Orbita.exe" "%1"'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Concord Sky.lnk" "$INSTDIR\Orbita.exe"
   CreateShortcut "$DESKTOP\Concord Sky.lnk" "$INSTDIR\Orbita.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayName" "Concord Sky"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayIcon" "$INSTDIR\Orbita.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayVersion" "3.2.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayVersion" "4.0.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current
   Delete "$SMPROGRAMS\Concord Sky.lnk"
   Delete "$DESKTOP\Concord Sky.lnk"
+  ReadRegStr $0 HKCU "Software\Classes\concordsky\shell\open\command" ""
+  StrCmp $0 '"$INSTDIR\Orbita.exe" "%1"' 0 +2
+  DeleteRegKey HKCU "Software\Classes\concordsky"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop"
   !include "files.nsh"
   Delete "$INSTDIR\Uninstall.exe"

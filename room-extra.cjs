@@ -39,29 +39,40 @@ module.exports = function extras(io, s, get) {
     get().persist();
     update();
   });
-  s.on("step", (v) => {
+  let walking, goal;
+  function stop() {
+    clearTimeout(walking);
+    walking = null;
+    goal = null;
+  }
+  s.on("leave", stop);
+  s.on("disconnect", stop);
+  function advance() {
     const { room, user, channel } = get();
-    if (
-      !room ||
-      limit("step", 85) ||
-      !index(v?.x, 10) ||
-      !index(v?.y, 10) ||
-      room.mode === "normal"
-    )
-      return;
-    if (
-      Object.values(room.people).some(
-        (p) => p.id !== s.id && p.pos?.x === v.x && p.pos?.y === v.y,
-      ) ||
-      room.furniture?.[v.y * 10 + v.x]
-    )
-      return;
-    const dx = v.x - (user.pos?.x ?? v.x),
-      dy = v.y - (user.pos?.y ?? v.y);
+    if (!room || room !== goal?.room || !user.pos) return stop();
+    const next = require("./path.cjs")(room, s.id, goal)[0];
+    if (!next) return stop();
+    const dx = next.x - user.pos.x,
+      dy = next.y - user.pos.y;
     const dir =
       (Math.round((Math.atan2(dx - dy, -dx - dy) * 4) / Math.PI) + 8) % 8;
-    user.pos = { x: v.x, y: v.y, dir };
+    const duration = Math.round(Math.hypot(dx, dy) * 185);
+    user.pos = { ...next, dir, duration };
     io.to(channel()).emit("position", s.id, user.pos);
+    walking = setTimeout(advance, duration);
+  }
+  s.on("step", (v) => {
+    const { room } = get();
+    if (
+      !room ||
+      room.mode === "normal" ||
+      !index(v?.x, 10) ||
+      !index(v?.y, 10) ||
+      limit("step", 70)
+    )
+      return;
+    goal = { room, x: v.x, y: v.y };
+    if (!walking) advance();
   });
   s.on("decorate", (v) => {
     const { room, update } = get();
@@ -80,6 +91,7 @@ module.exports = function extras(io, s, get) {
     )
       return;
     room.furniture ??= {};
+    if (!get().hub?.decorate(room, v.cell, v.item)) return;
     if (v.item) room.furniture[v.cell] = v.item;
     else delete room.furniture[v.cell];
     get().persist();

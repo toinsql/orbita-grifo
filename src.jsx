@@ -1,3 +1,6 @@
+import { Speaker, VoiceSettings } from "./Voice";
+import { Visit } from "./Visit";
+import { Portal, Invite, ask } from "./Portal";
 import { Deck, useDeck } from "./Deck";
 import { effect } from "./effects";
 import { Start } from "./Direct";
@@ -65,12 +68,15 @@ if (!localStorage.profile) {
     avatar,
   });
 }
-localStorage.group = space;
-let wanted = params.get("sala") || "cine",
-  active = null;
-function address(id) {
-  return origin + "/" + "?grupo=" + space + "&sala=" + id;
+if (params.has("grupo")) localStorage.group = space;
+const destination = JSON.parse(sessionStorage.destination || "null");
+sessionStorage.removeItem("destination");
+if (destination?.group === space && destination.room) {
+  params.set("sala", destination.room);
+  if (destination.ticket) params.set("convite", destination.ticket);
 }
+let wanted = params.get("sala") || null,
+  active = null;
 const colors = [
   "#bba0ff",
   "#ffad73",
@@ -232,6 +238,7 @@ function Chair({ spot, i, p, msg, click }) {
     >
       {p ? (
         <>
+          <Speaker p={p} />
           {p.cam ? (
             <div className="face">
               <Stream t={track(p.id, 1)} />
@@ -255,6 +262,8 @@ function Chair({ spot, i, p, msg, click }) {
 }
 const emojis = Array.from("😂😍🥹😎🤩😅😭😮😴🥳😺👻💜🔥👏👍🎉🍿🎮✨");
 function App() {
+  const [visit, visitRoom] = useState(null),
+    [ring, incoming] = useState(null);
   const h = useHub(space),
     [creating, setCreating] = useState("scene");
   const [walking, walk] = useState(false),
@@ -279,6 +288,38 @@ function App() {
     [online, O] = useState(false),
     [unread, U] = useState(false);
   const deck = useDeck(room);
+  const song =
+    deck.d?.playing && deck.d.queue[0]?.kind === "music"
+      ? deck.d.queue[0].title
+      : "";
+  useEffect(() => {
+    if (socket.connected)
+      socket.emit("activity", localStorage.showSong === "true" ? song : "");
+  }, [song, online, dialog]);
+  useEffect(() => {
+    if (!online || (profile.status && profile.status !== "Online")) return;
+    let last = Date.now(),
+      away = false;
+    const wake = () => {
+      last = Date.now();
+      if (away) {
+        away = false;
+        socket.emit("profile", { status: "Online" });
+      }
+    };
+    const events = ["pointerdown", "keydown", "focus"];
+    events.forEach((k) => window.addEventListener(k, wake));
+    const timer = setInterval(() => {
+      if (!away && Date.now() - last > 300000) {
+        away = true;
+        socket.emit("profile", { status: "Ausente" });
+      }
+    }, 15000);
+    return () => {
+      clearInterval(timer);
+      events.forEach((k) => window.removeEventListener(k, wake));
+    };
+  }, [profile.status, online]);
   const soundState = useRef();
   useEffect(() => {
     const prev = soundState.current;
@@ -304,6 +345,15 @@ function App() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => N(""), 3800);
   };
+  useEffect(() => {
+    if (h.view) visitRoom(null);
+  }, [h.view]);
+  useEffect(() => {
+    if (!ring || ring.muted) return;
+    effect("ring");
+    const repeat = setInterval(() => effect("ring"), 2600);
+    return () => clearInterval(repeat);
+  }, [ring]);
   const media = room?.media,
     people = Object.values(room?.people || {}),
     id = socket.id,
@@ -319,6 +369,13 @@ function App() {
     G(false);
   };
   const join = (v) => {
+    const target = rooms.find((r) => r.id === v);
+    P("");
+    if (target?.mode === "hotel" && !target.locked && active !== v) {
+      visitRoom(v);
+      return;
+    }
+    visitRoom(null);
     if (v !== active)
       socket.emit(
         "join",
@@ -328,6 +385,50 @@ function App() {
     P("");
   };
   useEffect(() => {
+    const outgoing = async (e) => {
+      if (!active || (await ask("Sair da chamada atual e ligar?")))
+        socket.emit("private:call", e.detail);
+    };
+    window.addEventListener("sky-call", outgoing);
+    socket.on("private:start", (id) => {
+      incoming(null);
+      h.go("");
+      h.P("");
+      visitRoom(null);
+      reset();
+      socket.emit("profile", { mic: false, cam: false });
+      join(id);
+    });
+    socket.on("private:ring", (r) => {
+      const muted =
+        localStorage.silent === "true" ||
+        ["Não perturbe", "Ocupado"].includes(
+          JSON.parse(localStorage.profile).status,
+        );
+      incoming({ ...r, muted });
+      if (
+        !muted &&
+        document.hidden &&
+        window.Notification?.permission === "granted"
+      )
+        new Notification("Concord Sky", {
+          body: r.name + " está ligando",
+          icon: "/planet.svg",
+          tag: r.id,
+        });
+    });
+    socket.on("private:end", (id) =>
+      incoming((r) => {
+        if (r?.id !== id) return r;
+        localStorage.missedCalls = JSON.stringify(
+          [
+            { name: r.name, time: Date.now() },
+            ...JSON.parse(localStorage.missedCalls || "[]"),
+          ].slice(0, 20),
+        );
+        return null;
+      }),
+    );
     const refresh = () => redraw((n) => n + 1);
     socket.on("connect", () => {
       O(true);
@@ -338,13 +439,28 @@ function App() {
     });
     socket.on("rooms", (v) => {
       list(v);
+      if (params.get("view") === "hotel" && !wanted) {
+        params.delete("view");
+        const hotel = v.find((r) => r.mode === "hotel" && !r.locked);
+        if (hotel) visitRoom(hotel.id);
+      }
       if (!active && wanted) {
-        const next = v.some((r) => r.id === wanted) ? wanted : v[0].id;
+        const next = v.some((r) => r.id === wanted) ? wanted : null;
+        if (
+          v.find((r) => r.id === next)?.mode === "hotel" &&
+          !v.find((r) => r.id === next)?.locked
+        ) {
+          wanted = null;
+          visitRoom(next);
+          return;
+        }
         wanted = null;
-        join(next);
+        if (next) join(next);
+        else toast("Esta sala não existe mais.");
       }
     });
     socket.on("created", (id) => {
+      visitRoom(null);
       h.go("");
       join(id);
     });
@@ -363,7 +479,8 @@ function App() {
         last.current = null;
       }
       active = v.id;
-      history.replaceState(null, "", new URL(address(active)).search);
+      if (location.search !== "?grupo=" + space)
+        history.replaceState(null, "", "/?grupo=" + space);
       if (v.media?.owner !== socket.id) {
         setTrack(2, null);
         setTrack(3, null);
@@ -386,17 +503,39 @@ function App() {
       reset();
       O(false);
     });
+    socket.once("community", (data) => {
+      if (destination?.group === space) {
+        if (destination.kind === "channel") h.go(destination.target);
+        if (destination.kind === "message") {
+          h.go(destination.thread);
+          sessionStorage.focusMessage = destination.target;
+        }
+        if (destination.kind === "server") h.go("geral");
+        if (destination.kind === "user") {
+          const peer = data.members.find((p) => p.uid === destination.target);
+          h.go("friends");
+          if (peer) h.person(peer);
+          else toast("Perfil indisponível.");
+        }
+      } else if (params.get("view") === "friends") h.go("friends");
+    });
     socket.connect();
-    const tick = setInterval(() => A(Date.now()), 700);
+    const tick = setInterval(() => {
+      if (active && !document.hidden) A(Date.now());
+    }, 700);
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        visitRoom(null);
         D("");
         P("");
         E(false);
         G(false);
       }
     });
-    return () => clearInterval(tick);
+    return () => {
+      clearInterval(tick);
+      window.removeEventListener("sky-call", outgoing);
+    };
   }, []);
   useEffect(() => {
     showChat.current = chat;
@@ -423,10 +562,10 @@ function App() {
     }
     if (i === 2 && desktop && quality === undefined)
       return open("Qualidade da transmissão");
-    if (i === 2 && phone) {
+    if (i === 2 && phone && window.orbitaProjection) {
       socket.off("castCode");
       socket.once("castCode", (code) => {
-        window.prompt("orbita-projection", code);
+        window.orbitaProjection(code);
       });
       socket.emit("castTicket");
       return;
@@ -464,8 +603,8 @@ function App() {
                     audio: {
                       deviceId: localStorage.audioinput || undefined,
                       noiseSuppression: noise,
-                      echoCancellation: true,
-                      autoGainControl: true,
+                      echoCancellation: localStorage.echo !== "false",
+                      autoGainControl: localStorage.gain !== "false",
                     },
                   },
             );
@@ -515,8 +654,8 @@ function App() {
     local[0]
       ?.applyConstraints({
         noiseSuppression: v,
-        echoCancellation: true,
-        autoGainControl: true,
+        echoCancellation: localStorage.echo !== "false",
+        autoGainControl: localStorage.gain !== "false",
       })
       .catch(() => toast("Filtro indisponível neste dispositivo."));
   }
@@ -544,6 +683,35 @@ function App() {
   };
   return (
     <div className="app">
+      {ring && (
+        <section className="ring-card sky-card" aria-live="assertive">
+          <Avatar photo={ring.photo} />
+          <strong>{ring.name} está ligando</strong>
+          <button
+            onClick={async () => {
+              if (!room || (await ask("Desligar a chamada atual e atender?"))) {
+                incoming(null);
+                socket.emit("private:reply", ring.id, true);
+              }
+            }}
+          >
+            Aceitar
+          </button>
+          <button
+            onClick={() => {
+              incoming(null);
+              socket.emit("private:reply", ring.id, false);
+            }}
+          >
+            Recusar
+          </button>
+          {!ring.muted && (
+            <button onClick={() => incoming({ ...ring, muted: true })}>
+              Silenciar
+            </button>
+          )}
+        </section>
+      )}
       {desktop && <SharePicker />}
       {panel && <div className="shade" onClick={() => P("")} />}
       {room && (
@@ -573,8 +741,18 @@ function App() {
           online,
         }}
       />
-      {h.view && <HubView {...{ h, P, room, open }} />}
-      <main className={h.view ? "voice-hidden" : ""}>
+      {visit && (
+        <Visit
+          key={visit}
+          id={visit}
+          group={space}
+          close={() => visitRoom(null)}
+          call={room}
+          toast={toast}
+        />
+      )}
+      {!visit && h.view && <HubView {...{ h, P, room, open }} />}
+      <main className={h.view || visit ? "voice-hidden" : ""}>
         <header>
           <Btn label="Salas" className="mobile" onClick={() => P("rooms")}>
             <Menu />
@@ -603,13 +781,15 @@ function App() {
                 <Users />
                 {people.length}/{room.capacity || 8}
               </button>
-              <button
-                className="invite"
-                onClick={() => open("Convidar amigos")}
-              >
-                <UserPlus />
-                <span>Convidar</span>
-              </button>
+              {!room.private && (
+                <button
+                  className="invite"
+                  onClick={() => open("Convidar amigos")}
+                >
+                  <UserPlus />
+                  <span>Convidar</span>
+                </button>
+              )}
               <Btn
                 label="Chat da sala"
                 className={"chatbtn " + (chat ? "on" : "")}
@@ -649,6 +829,7 @@ function App() {
                           open(p.id === id ? "Meu perfil" : "Participantes")
                         }
                       >
+                        <Speaker p={p} />
                         {p.cam ? (
                           <Stream t={track(p.id, 1)} />
                         ) : (
@@ -851,6 +1032,12 @@ function App() {
           <div className="lobby">
             <Orbit />
             <h2>{online ? "Escolha uma sala" : "Conectando…"}</h2>
+            {online && (
+              <button onClick={() => open("Convidar amigos")}>
+                <UserPlus />
+                Convidar para o servidor
+              </button>
+            )}
             {rooms.map((v) => (
               <button onClick={() => join(v.id)} key={v.id}>
                 <DoorOpen />
@@ -860,7 +1047,7 @@ function App() {
           </div>
         )}
       </main>
-      {!h.view && chat && room && (
+      {!visit && !h.view && chat && room && (
         <section className="chat">
           <header>
             <MessageSquare />
@@ -985,15 +1172,9 @@ function Modal({
 }) {
   const [locked, L] = useState(false),
     [temporary, Y] = useState(false),
-    [link, V] = useState(address(room?.id || "cine")),
     [bio, J] = useState(profile.bio || ""),
     [status, Q] = useState(profile.status || "Online"),
     [banner, W] = useState(profile.banner || "#624cbe");
-  useEffect(() => {
-    const ticket = (id, c) => V(address(id) + "&convite=" + c);
-    socket.on("voice:invite", ticket);
-    return () => socket.off("voice:invite", ticket);
-  }, []);
   const [shirt, wear] = useState(profile.shirt || 0),
     [hat, accessory] = useState(profile.hat || 0);
   const [photo, setPhoto] = useState(profile.photo || "");
@@ -1067,40 +1248,11 @@ function Modal({
         ) : d === "Compartilhar tela" ? (
           <PhoneHelp toast={toast} close={close} />
         ) : invite ? (
-          <>
-            <p>
-              O link dá acesso aos canais públicos do grupo.{" "}
-              {room?.locked &&
-                "Para entrar nesta sala, gere um convite temporário."}
-            </p>
-            {room && h.admin && (
-              <button
-                type="button"
-                onClick={() =>
-                  socket.emit("voice:invite", { mins: 60, uses: 5 })
-                }
-              >
-                Gerar convite para sala trancada · 1 hora · 5 usos
-              </button>
-            )}
-            <input readOnly value={link} onFocus={(e) => e.target.select()} />
-            <button
-              type="button"
-              className="primary"
-              onClick={async () => {
-                try {
-                  if (phone) window.prompt("orbita-copy", link);
-                  else await navigator.clipboard.writeText(link);
-                  toast("Link copiado!");
-                } catch {
-                  toast("Selecione o link para copiar.");
-                }
-              }}
-            >
-              <Copy />
-              Copiar link
-            </button>
-          </>
+          <Invite
+            room={room}
+            kind={room?.mode === "hotel" ? "hotel" : room ? "invite" : "server"}
+            toast={toast}
+          />
         ) : d === "Participantes" ? (
           people.map((p) => (
             <div key={p.id}>
@@ -1138,9 +1290,11 @@ function Modal({
                 />
                 <div className="flags">
                   <select value={status} onChange={(e) => Q(e.target.value)}>
-                    {["Online", "Ausente", "Ocupado", "Invisível"].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
+                    {["Online", "Ausente", "Não perturbe", "Invisível"].map(
+                      (x) => (
+                        <option key={x}>{x}</option>
+                      ),
+                    )}
                   </select>
                   <input
                     aria-label="Cor do perfil"
@@ -1189,6 +1343,7 @@ function Modal({
             )}
             {settings && (
               <>
+                <VoiceSettings toast={toast} />
                 <Devices change={change} toast={toast} />
                 <button type="button" className="row" onClick={filter}>
                   <AudioLines />
@@ -1262,7 +1417,9 @@ function Modal({
   );
 }
 createRoot(document.getElementById("root")).render(
-  <Start>
-    <App />
-  </Start>,
+  <Portal>
+    <Start>
+      <App />
+    </Start>
+  </Portal>,
 );

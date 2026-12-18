@@ -1,6 +1,14 @@
 const { contextBridge, ipcRenderer } = require("electron");
 if (process.isMainFrame) {
   contextBridge.exposeInMainWorld("orbitaDesktop", {
+    openDownloads: () => ipcRenderer.send("sky:downloads"),
+    forgetMedia: () => ipcRenderer.send("sky:forget"),
+    onLink(listener) {
+      const handler = (_, link) => listener(link);
+      ipcRenderer.on("sky:link", handler);
+      ipcRenderer.send("sky:ready");
+      return () => ipcRenderer.removeListener("sky:link", handler);
+    },
     onSources(listener) {
       const show = (_, payload) => listener(payload);
       ipcRenderer.on("capture:list", show);

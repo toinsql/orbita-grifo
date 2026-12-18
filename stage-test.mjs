@@ -3,13 +3,13 @@ import { io } from "socket.io-client";
 import assert from "node:assert/strict";
 const url = process.env.URL || "http://localhost:3000";
 const b = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
-  args: ["--no-sandbox"],
+  executablePath: process.env.CHROMIUM||"/usr/bin/chromium",
+  args: ["--use-fake-ui-for-media-stream","--no-sandbox"],
 });
 const clients = [];
 try {
   const page = await b.newPage({ viewport: { width: 1440, height: 920 } });
-  await page.goto(url);
+  await page.goto(url+"/?grupo="+crypto.randomUUID());await page.locator(".lobby").getByText("Cine Club").click();
   await page.waitForSelector(".me");
   const group = new URL(page.url()).searchParams.get("grupo");
   for (let i = 1; i < 18; i++) {
@@ -34,7 +34,7 @@ try {
     null,
     { timeout: 12000 },
   );
-  await page.locator(".scene").screenshot({ path: "/tmp/fullcinema.png" });
+  await page.locator(".scene").screenshot({ path: "test-output/fullcinema.png" });
   clients.splice(7).forEach((s) => s.disconnect());
   await page.waitForFunction(
     () => document.querySelectorAll(".taken").length === 8,
@@ -46,7 +46,7 @@ try {
     assert.equal(await page.locator(".chair").count(), i === 1 ? 18 : 8);
     await page
       .locator(".scene")
-      .screenshot({ path: "/tmp/room-" + i + ".png" });
+      .screenshot({ path: "test-output/room-" + i + ".png" });
   }
   console.log("All 10 scenes and 18 seats rendered");
 } finally {

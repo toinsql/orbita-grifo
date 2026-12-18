@@ -2,6 +2,7 @@ import { socket } from "./call";
 let ctx,
   last = 0;
 const patterns = {
+  ring: [523, 659, 784, 659, 523, 659, 784],
   enter: [440, 660, 880],
   leave: [660, 440],
   message: [880, 1175],
@@ -38,6 +39,10 @@ if (typeof window !== "undefined") {
 }
 export function effect(key) {
   if (
+    localStorage.silent === "true" ||
+    ["Ocupado", "Não perturbe"].includes(
+      JSON.parse(localStorage.profile || "{}").status,
+    ) ||
     !ctx ||
     ctx.state !== "running" ||
     localStorage.fx === "off" ||

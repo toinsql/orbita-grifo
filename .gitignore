@@ -10,3 +10,6 @@ desktop/target/
 phone/out/
 native/target/
 native/Orbita-Lite-Setup.exe
+
+test-output/
+CHECKLIST.local.md

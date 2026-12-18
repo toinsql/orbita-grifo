@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 let b = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
+  executablePath: process.env.CHROMIUM||"/usr/bin/chromium",
   args: [
     "--no-sandbox",
     "--use-fake-device-for-media-stream",
@@ -15,36 +15,36 @@ try {
     a.setDefaultTimeout(6000);
     a.on("pageerror", (e) => console.log("ERROR", e));
     await a.goto(
-      a === p ? process.env.URL || "http://localhost:3201" : p.url(),
+      a === p ? (process.env.URL || "http://localhost:3201")+"/?grupo="+crypto.randomUUID() : p.url(),
     );
-    await a.waitForSelector(".me");
+    await a.locator(".lobby").getByText("Cine Club").click();await a.waitForSelector(".me");
   }
   await p.waitForTimeout(600);
-  await p.screenshot({ path: "/tmp/main.png" });
-  await q.screenshot({ path: "/tmp/tiny.png" });
+  await p.screenshot({ path: "test-output/main.png" });
+  await q.screenshot({ path: "test-output/tiny.png" });
   await p.getByTitle("Sky Hotel").click();
   await p.waitForSelector(".iso .walker");
   assert.equal(await q.locator(".chair").count(), 18);
   await q.getByTitle("Salas", { exact: true }).click();
   await q.getByTitle("Sky Hotel").click();
   await q.waitForSelector(".iso .walker");
-  await q.locator(".lounge > button[title=Resenha] svg").waitFor();
+  await q.locator(".visit .lounge > button[title=Resenha] svg").waitFor();
   await p.keyboard.press("w");
   await p.waitForTimeout(450);
-  await p.screenshot({ path: "/tmp/hotel.png" });
-  await q.screenshot({ path: "/tmp/hotelmobile.png" });
+  await p.screenshot({ path: "test-output/hotel.png" });
+  await q.screenshot({ path: "test-output/hotelmobile.png" });
   await p.locator(".channel").getByText("geral", { exact: true }).click();
   await p.getByPlaceholder("Mensagem em geral").fill("Que tal um filme?");
   await p.getByPlaceholder("Mensagem em geral").press("Enter");
   await p.locator(".post").waitFor();
-  await p.screenshot({ path: "/tmp/hub.png" });
+  await p.screenshot({ path: "test-output/hub.png" });
   await p.locator(".member-list button").last().click();
   await p.getByText("Mensagem direta", { exact: true }).click();
   await p.locator(".hub-content header .lucide-at-sign").waitFor();
   await p.locator(".composer input:not([hidden])").fill("pizza");
   await p.locator(".composer input:not([hidden])").press("Enter");
-  await q.getByTitle("Salas", { exact: true }).click();
-  await q.locator(".rail button").first().click();
+  await q.locator(".visit header button").last().click(); await q.getByTitle("Salas", { exact: true }).click();
+  await q.getByTitle("Mensagens diretas",{exact:true}).first().click();
   await q.locator(".channel .hub-avatar").first().click();
   await q.locator(".post").getByText("pizza").waitFor();
   await p.getByText("Voltar ao grupo").click();

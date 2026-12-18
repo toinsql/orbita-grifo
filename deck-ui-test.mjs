@@ -1,8 +1,8 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
-  args: ["--no-sandbox"],
+  executablePath: process.env.CHROMIUM||"/usr/bin/chromium",
+  args: ["--use-fake-ui-for-media-stream","--no-sandbox"],
 });
 const url = process.env.URL || "http://localhost:3282";
 try {
@@ -20,10 +20,10 @@ try {
     );
     await p.goto(
       p === a
-        ? url + "/?grupo=" + crypto.randomUUID() + "&sala=chill"
+        ? url + "/?grupo=" + crypto.randomUUID()
         : a.url(),
     );
-    await p.waitForSelector(".tiles");
+    await p.locator(".lobby").getByText("Call geral").click();await p.waitForSelector(".tiles");
   }
   await a.getByTitle("Bots de música e vídeo").click();
   await a.getByTitle("Bot de vídeo").click();
@@ -40,8 +40,8 @@ try {
   await a.waitForFunction(
     () => document.querySelector(".scrub input").valueAsNumber >= 10,
   );
-  await a.screenshot({ path: "/tmp/sky32web.png" });
-  await b.screenshot({ path: "/tmp/sky32mobile.png" });
+  await a.screenshot({ path: "test-output/sky32web.png" });
+  await b.screenshot({ path: "test-output/sky32mobile.png" });
   await b.getByTitle("Próxima", { exact: true }).click();
   await a.getByText("● AO VIVO").waitFor();
   assert.equal(await b.getByTitle("Avançar 10 segundos").count(), 0);
@@ -50,7 +50,7 @@ try {
   await a.getByPlaceholder("Nome, artista ou link de música").fill("lofi");
   await a.getByText("Buscar versões").click();
   await a.locator(".deck-row button").first().waitFor({ timeout: 20000 });
-  await a.screenshot({ path: "/tmp/music32.png" });
+  await a.screenshot({ path: "test-output/music32.png" });
   await a.locator(".deck-row button").first().click();
   await a.getByTitle("Próxima", { exact: true }).click();
   await b.locator(".track-wave").waitFor();

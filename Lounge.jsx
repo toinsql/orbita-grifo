@@ -12,6 +12,7 @@ import {
   Music2,
 } from "lucide-react";
 import "./lounge.css";
+const defaultConnection = socket;
 const places = [
   "Apartamento",
   "Cinema",
@@ -68,7 +69,16 @@ function sound(i) {
     tone.stop(t + 0.25);
   });
 }
-export function Lounge({ deck, room, walking, walk, item, place, toast }) {
+export function Lounge({
+  deck,
+  room,
+  walking,
+  walk,
+  item,
+  place,
+  toast,
+  connection: socket = defaultConnection,
+}) {
   const [popup, toggle] = useState(""),
     [fx, set] = useState(localStorage.fx !== "off"),
     [dms, messages] = useState([]),
@@ -157,14 +167,18 @@ export function Lounge({ deck, room, walking, walk, item, place, toast }) {
           ))}
         </select>
       )}
-      <button
-        className="add-bot"
-        title="Bots de música e vídeo"
-        onClick={() => deck.show(true)}
-      >
-        <Music2 />
-        <span>{deck.d?.token ? "Fila · " + deck.d.queue.length : "Bots"}</span>
-      </button>
+      {deck && (
+        <button
+          className="add-bot"
+          title="Bots de música e vídeo"
+          onClick={() => deck.show(true)}
+        >
+          <Music2 />
+          <span>
+            {deck.d?.token ? "Fila · " + deck.d.queue.length : "Bots"}
+          </span>
+        </button>
+      )}
       <button title="Resenha" onClick={() => pop("fun")}>
         <Smile />
       </button>
@@ -310,7 +324,14 @@ export function Lounge({ deck, room, walking, walk, item, place, toast }) {
     </div>
   );
 }
-export function World({ room, walking, item, avatar, now }) {
+export function World({
+  room,
+  walking,
+  item,
+  avatar,
+  now,
+  connection: socket = defaultConnection,
+}) {
   const hotel = room.mode === "hotel",
     pos = room.people[socket.id]?.pos;
   const [dancing, dance] = useState({}),
@@ -323,7 +344,7 @@ export function World({ room, walking, item, avatar, now }) {
     return () => socket.off("reaction", listener);
   }, []);
   useEffect(() => {
-    if (!walking && !hotel) return;
+    if (hotel || !walking) return;
     function move(e) {
       if (
         !pos ||
@@ -398,7 +419,12 @@ export function World({ room, walking, item, avatar, now }) {
           <div
             className="walker"
             key={p.id}
-            style={{ ...xy(x, y), zIndex: x + y + 1 }}
+            style={{
+              ...xy(x, y),
+              zIndex: x + y + 1,
+              transitionDuration: (p.pos?.duration || 185) + "ms",
+              transitionTimingFunction: "linear",
+            }}
           >
             <div
               key={x + "-" + y}

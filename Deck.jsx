@@ -1,3 +1,4 @@
+import { ask } from "./Portal";
 import { SearchMusic, Track, duration } from "./Tracks";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -402,9 +403,10 @@ export function Deck({ deck, toast, me, admin }) {
               {open && !locked && (
                 <Control
                   label="Remover bot e esvaziar fila"
-                  onClick={() =>
-                    confirm("Encerrar a reprodução e limpar a fila da sala?") &&
-                    send("stop")
+                  onClick={async () =>
+                    (await ask(
+                      "Encerrar a reprodução e limpar a fila da sala?",
+                    )) && send("stop")
                   }
                 >
                   <Square />
@@ -598,8 +600,8 @@ export function Deck({ deck, toast, me, admin }) {
                     {(admin || me === x.owner) && (
                       <Control
                         label="Excluir playlist"
-                        onClick={() =>
-                          confirm("Excluir esta playlist?") &&
+                        onClick={async () =>
+                          (await ask("Excluir esta playlist?")) &&
                           send("delete", { id: x.id })
                         }
                       >

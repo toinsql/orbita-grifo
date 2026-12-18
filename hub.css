@@ -275,7 +275,7 @@
 .hub-avatar i[data-state="Ausente"] {
   background: #ffb349;
 }
-.hub-avatar i[data-state="Ocupado"] {
+.hub-avatar i[data-state="Não perturbe"] {
   background: #ef475e;
 }
 .directory {

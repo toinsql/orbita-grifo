@@ -42,6 +42,7 @@ fn launch(session: &Session) -> std::io::Result<std::process::Child> {
         "orbita-ui"
     };
     Command::new(folder.join(program))
+        .args(env::args().skip(1).filter(|s| s.starts_with("concordsky://") && s.len() <= 128).take(1))
         .current_dir(&folder)
         .env_remove("ELECTRON_RUN_AS_NODE")
         .env_remove("NODE_OPTIONS")

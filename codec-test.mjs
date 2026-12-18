@@ -34,12 +34,12 @@ const data = execFileSync(
   ],
   { maxBuffer: 10000000 },
 );
-const app = spawn("desktop/target/release/orbita", ["--test-server"]);
+const app = spawn(process.env.SKY_BINARY||"desktop/target/release/orbita", ["--test-server"]);
 const url = await new Promise((resolve) =>
   app.stdout.once("data", (d) => resolve(d.toString().trim())),
 );
 const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
+  executablePath: process.env.CHROMIUM||"/usr/bin/chromium",
   args: ["--no-sandbox"],
 });
 try {

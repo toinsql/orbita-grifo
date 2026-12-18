@@ -31,6 +31,7 @@ for os in win32 linux; do
     cp icon.ico install.nsi "$out/$os/"
   else
     mv "$app/runtime/electron" "$app/runtime/orbita-ui"
+    cp protocol.sh "$app/"
     cp target/release/orbita "$app/Orbita"
     chmod +x "$app/Orbita" "$app/runtime/orbita-ui" "$app/runtime/chrome_crashpad_handler"
   fi

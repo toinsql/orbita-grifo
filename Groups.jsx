@@ -17,7 +17,7 @@ export function Groups({ group, rail }) {
     localStorage.groups = JSON.stringify(g);
     G(g);
   };
-  const go = (id) => location.assign("/?grupo=" + id + "&sala=cine");
+  const go = (id) => location.assign("/?grupo=" + id);
   return (
     <>
       <button

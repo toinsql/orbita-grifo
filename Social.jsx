@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { ask } from "./Portal";
 import cloud from "./cloud.json";
 const db = createClient(cloud.url, cloud.publishableKey, {
   auth: { flowType: "pkce" },
 });
 export default function Social({ group, save, go }) {
   const [providers, Z] = useState({}),
-    whatsapp = providers.phone && import.meta.env.VITE_WHATSAPP === "true";
+    [whatsapp, showWhatsApp] = useState(false);
   useEffect(() => {
     fetch(cloud.url + "/auth/v1/settings", {
       headers: { apikey: cloud.publishableKey },
@@ -18,9 +19,6 @@ export default function Social({ group, save, go }) {
   const [user, U] = useState(),
     [email, E] = useState(""),
     [pass, P] = useState(""),
-    [phone, F] = useState(""),
-    [otp, O] = useState(""),
-    [sent, S] = useState(false),
     [notice, N] = useState(""),
     [me, M] = useState(),
     [handle, H] = useState(""),
@@ -31,6 +29,7 @@ export default function Social({ group, save, go }) {
   useEffect(() => {
     const { data } = db.auth.onAuthStateChange((_, s) => {
       U(s?.user?.id);
+      P("");
       M(null);
       A(null);
       L([]);
@@ -92,7 +91,134 @@ export default function Social({ group, save, go }) {
       clearInterval(id);
     };
   }, [friend]);
+  async function associate() {
+    const identity = (localStorage.concordIdentity ||= crypto.randomUUID());
+    const profile = JSON.parse(localStorage.profile);
+    const { data, error } = await db
+      .from("sky_profiles")
+      .select()
+      .eq("owner", user)
+      .maybeSingle();
+    if (error)
+      return N(
+        "A sincronização de perfis ainda não está disponível no servidor.",
+      );
+    if (data && data.identity_key !== identity) {
+      if (
+        !(await ask(
+          "Esta conta já tem um perfil. Abrir o perfil da conta e guardar o atual neste aparelho? Os saldos permanecem separados.",
+        ))
+      )
+        return;
+      localStorage.previousSky = JSON.stringify({
+        identity,
+        profile,
+        groups: localStorage.groups,
+      });
+      localStorage.concordIdentity = data.identity_key;
+      localStorage.profile = JSON.stringify(data.profile);
+      localStorage.skyOwner = user;
+      location.assign("/");
+      return;
+    }
+    if (
+      !data &&
+      !(await ask(
+        "Vincular o perfil deste aparelho e seus servidores à conta? A identidade e o saldo serão mantidos.",
+      ))
+    )
+      return;
+    const r = data
+      ? await db
+          .from("sky_profiles")
+          .update({ profile, updated_at: new Date().toISOString() })
+          .eq("owner", user)
+      : await db
+          .from("sky_profiles")
+          .insert({ profile, identity_key: identity });
+    if (r.error)
+      return N(
+        "Não foi possível vincular. Verifique se o perfil já pertence a outra conta.",
+      );
+    localStorage.skyOwner = user;
+    const groups = Object.entries(JSON.parse(localStorage.groups || "{}")).map(
+      ([code, name]) => ({ code, name }),
+    );
+    if (groups.length) {
+      const saved = await db
+        .from("bookmarks")
+        .upsert(groups, { onConflict: "owner,code", ignoreDuplicates: true });
+      if (saved.error)
+        return N("Perfil vinculado. Não foi possível salvar os atalhos.");
+    }
+    N("Perfil e atalhos sincronizados.");
+  }
+  async function logout() {
+    const r = await db.auth.signOut({ scope: "local" });
+    if (r.error) return N(r.error.message);
+    if (localStorage.skyOwner === user) {
+      const old = JSON.parse(localStorage.previousSky || "null");
+      for (const k of [
+        "profile",
+        "groups",
+        "concordIdentity",
+        "previousSky",
+        "skyOwner",
+        "group",
+      ])
+        localStorage.removeItem(k);
+      if (old) {
+        localStorage.concordIdentity = old.identity;
+        localStorage.profile = JSON.stringify(old.profile);
+        localStorage.groups = old.groups || "{}";
+      }
+      location.assign("/");
+    }
+  }
+  async function exportData() {
+    const out = {
+      profile: JSON.parse(localStorage.profile),
+      groups: JSON.parse(localStorage.groups || "{}"),
+      handle: me,
+    };
+    for (const table of ["contacts", "letters", "bookmarks"]) {
+      out[table] = [];
+      for (let from = 0; ; from += 500) {
+        const { data, error } = await db
+          .from(table)
+          .select()
+          .order(
+            table === "letters"
+              ? "id"
+              : table === "contacts"
+                ? "sender"
+                : "code",
+          )
+          .range(from, from + 499);
+        if (error) return N(error.message);
+        out[table].push(...data);
+        if (data.length < 500) break;
+      }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }),
+    );
+    a.download = "concord-sky.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
   const home = location.origin + "/";
+  if (whatsapp)
+    return (
+      <section className="devices" role="region" aria-label="WhatsApp Premium">
+        <h2>WhatsApp Premium</h2>
+        <p>O login pelo WhatsApp ainda não foi implementado.</p>
+        <button type="button" autoFocus onClick={() => showWhatsApp(false)}>
+          Voltar às opções de login
+        </button>
+      </section>
+    );
   return (
     <div className="devices">
       <strong>Conta e amigos</strong>
@@ -130,6 +256,16 @@ export default function Social({ group, save, go }) {
           >
             Criar conta
           </button>
+          <button
+            onClick={() =>
+              complete(
+                db.auth.resetPasswordForEmail(email, { redirectTo: home }),
+                "Confira seu e-mail para recuperar o acesso.",
+              )
+            }
+          >
+            Recuperar senha
+          </button>
           {["google", "github"]
             .filter((v) => providers[v])
             .map((provider) => (
@@ -147,54 +283,99 @@ export default function Social({ group, save, go }) {
                 Entrar com {provider === "google" ? "Google" : "GitHub"}
               </button>
             ))}
-          {whatsapp && (
-            <>
-              <input
-                placeholder="+55 DDD número"
-                value={phone}
-                onChange={(e) => F(e.target.value)}
-              />
-              <button
-                onClick={async () => {
-                  if (
-                    await complete(
-                      db.auth.signInWithOtp({
-                        phone,
-                        options: { channel: "whatsapp" },
-                      }),
-                    )
-                  )
-                    S(true);
-                }}
-              >
-                WhatsApp Premium 😂 · receber código
-              </button>
-              {sent && (
-                <>
-                  <input
-                    placeholder="Código"
-                    value={otp}
-                    onChange={(e) => O(e.target.value)}
-                  />
-                  <button
-                    onClick={() =>
-                      complete(
-                        db.auth.verifyOtp({ phone, type: "sms", token: otp }),
-                      )
-                    }
-                  >
-                    Confirmar
-                  </button>
-                </>
-              )}
-            </>
-          )}
+          <button type="button" onClick={() => showWhatsApp(true)}>
+            WhatsApp Premium
+          </button>
         </>
       ) : (
         <>
-          <button onClick={() => db.auth.signOut()}>
-            Sair da conta {me?.handle}
+          <details>
+            <summary>Segurança da conta</summary>
+            <input
+              type="password"
+              placeholder="Nova senha"
+              value={pass}
+              onChange={(e) => P(e.target.value)}
+            />
+            <button
+              disabled={pass.length < 8}
+              onClick={() =>
+                complete(
+                  db.auth.updateUser({ password: pass }),
+                  "Senha atualizada.",
+                )
+              }
+            >
+              Alterar senha
+            </button>
+            <input
+              type="email"
+              placeholder="Novo e-mail"
+              value={email}
+              onChange={(e) => E(e.target.value)}
+            />
+            <button
+              onClick={() =>
+                complete(
+                  db.auth.updateUser({ email }),
+                  "Confira seu e-mail para confirmar.",
+                )
+              }
+            >
+              Alterar e-mail
+            </button>
+            <button
+              onClick={() =>
+                complete(
+                  db.auth.signOut({ scope: "others" }),
+                  "Outras sessões encerradas.",
+                )
+              }
+            >
+              Encerrar outras sessões
+            </button>
+            {["github", "google"]
+              .filter((p) => providers[p])
+              .map((provider) => (
+                <button
+                  key={provider}
+                  onClick={() =>
+                    complete(
+                      db.auth.linkIdentity({
+                        provider,
+                        options: { redirectTo: home },
+                      }),
+                    )
+                  }
+                >
+                  Vincular {provider}
+                </button>
+              ))}
+          </details>
+          <button onClick={associate}>
+            Vincular ou sincronizar perfil deste aparelho
           </button>
+          <button onClick={exportData}>
+            Exportar perfil, contatos, atalhos e mensagens da conta
+          </button>
+          <button
+            onClick={async () => {
+              if (
+                !(await ask(
+                  "Excluir definitivamente a conta, contatos e mensagens privadas da conta? As mensagens nos servidores e o perfil local serão mantidos.",
+                ))
+              )
+                return;
+              const { error } = await db.rpc("sky_delete_account");
+              if (error) return N(error.message);
+              localStorage.removeItem("skyOwner");
+              await db.auth.signOut({ scope: "local" });
+              location.assign("/");
+            }}
+          >
+            Excluir conta
+          </button>
+          <button onClick={logout}>Sair da conta {me?.handle}</button>
           <input
             placeholder={
               me
@@ -221,21 +402,23 @@ export default function Social({ group, save, go }) {
               >
                 Adicionar amigo
               </button>
-              <button
-                onClick={() =>
-                  complete(
-                    db.from("bookmarks").insert({
-                      name:
-                        JSON.parse(localStorage.groups || "{}")[group] ||
-                        "Meu grupo",
-                      code: group,
-                    }),
-                    "Grupo salvo na conta",
-                  )
-                }
-              >
-                Salvar grupo na conta
-              </button>
+              {group && (
+                <button
+                  onClick={() =>
+                    complete(
+                      db.from("bookmarks").insert({
+                        name:
+                          JSON.parse(localStorage.groups || "{}")[group] ||
+                          "Meu grupo",
+                        code: group,
+                      }),
+                      "Grupo salvo na conta",
+                    )
+                  }
+                >
+                  Salvar grupo na conta
+                </button>
+              )}
               {list.map((r) => {
                 const incoming = r.recipient === user,
                   id = incoming ? r.sender : r.recipient;

@@ -78,6 +78,10 @@ impl Link {
                                     .ok_or("sid")?
                                     .to_owned();
                                 out.send(json!(["id", me]))?;
+                                if group.len()<8 {
+                                    ws.send(Message::text(format!("42{}", json!(["links:accept",group,room]))))?;
+                                    continue;
+                                }
                                 ws.send(Message::text(format!(
                                     "42{}",
                                     json!(["init",group,{"name":name,"avatar":2,"identity":identity()}])
@@ -87,6 +91,11 @@ impl Link {
                                 meta = serde_json::from_str::<Value>(data)?[1].take()
                             } else if let Some(data) = s.strip_prefix("42") {
                                 let a: Value = serde_json::from_str(data)?;
+                                if a[0]=="links:accepted"{
+                                    let dest=&a[1];
+                                    ws.send(Message::text(format!("42{}",json!(["init",dest["group"],{"name":name,"avatar":2,"identity":identity()}]))))?;
+                                    ws.send(Message::text(format!("42{}",json!(["join",dest["room"],dest["ticket"]]))))?;
+                                }
                                 if a[0] == "state" {
                                     let next: Vec<String> = a[1]["people"]
                                         .as_object()

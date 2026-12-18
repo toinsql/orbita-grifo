@@ -174,6 +174,16 @@ export function SearchMusic({ send, done }) {
           )}
           {result.items.map((x) => (
             <div className="deck-row" key={x.source}>
+              {x.cover && (
+                <img
+                  alt=""
+                  width="42"
+                  height="42"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  src={x.cover}
+                />
+              )}
               <div>
                 <b title={x.title}>{x.title}</b>
                 <small>

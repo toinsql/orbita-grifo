@@ -35,7 +35,28 @@ export function constraints(index) {
 }
 export function parseInvite(raw) {
   try {
-    const url = new URL(raw.trim());
+    const text = raw.trim();
+    if (/^[\w-]{16}$/.test(text)) return "/invite/" + text;
+    if (
+      /^(invite|call|hotel|message|server|channel|user)\/[\w-]{16}$/.test(text)
+    )
+      return "/" + text;
+    const url = new URL(text);
+    if (url.username || url.password || url.hash) return null;
+    const path =
+      url.protocol === "concordsky:" && !url.port
+        ? "/" + url.hostname + url.pathname
+        : url.origin === origin
+          ? url.pathname
+          : "";
+    if (
+      !url.search &&
+      /^\/(invite|hotel|server|call|channel|message|user)\/[\w-]{16}$/.test(
+        path,
+      )
+    )
+      return path;
+    if (url.pathname !== "/") return null;
     const id = url.searchParams.get("grupo"),
       room = url.searchParams.get("sala");
     if (

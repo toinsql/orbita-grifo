@@ -33,6 +33,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
       blocked: new Map(),
       friends: new Map(),
       bans: new Set(),
+      wallets: new Map(saved?.wallets || []),
       tickets: new Map(),
       roles: [],
       reports: [],
@@ -85,7 +86,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
     const members = Array.from(g.users.values())
       .filter(
         (m) =>
-          m.online ||
+          (m.online && m.status !== "Invisível") ||
           m.uid === to ||
           g.friends.has([m.uid, to].sort().join(":")) ||
           [...g.threads.values()].some(
@@ -94,7 +95,9 @@ function connect(io, s, space, profile, identity, saved, persist) {
       )
       .map((m) => ({
         ...m,
+        activity: m.online && m.status !== "Invisível" ? m.activity : null,
         online: m.online && m.status !== "Invisível",
+        status: m.status === "Invisível" && m.uid !== to ? "Offline" : m.status,
         friend: g.friends.get([m.uid, to].sort().join(":")) || null,
         blocked: !!block(to, m.uid),
       }));
@@ -131,8 +134,10 @@ function connect(io, s, space, profile, identity, saved, persist) {
       avatar: profile.avatar,
       online: true,
     });
+    member.photo = profile.photo;
     if (typeof p.bio === "string") member.bio = clean(p.bio, 120);
-    if (["Online", "Ausente", "Ocupado", "Invisível"].includes(p.status))
+    if (p.status === "Ocupado") p.status = "Não perturbe";
+    if (["Online", "Ausente", "Não perturbe", "Invisível"].includes(p.status))
       member.status = p.status;
     if (!member.status) member.status = "Online";
     if (typeof p.banner === "string" && /^#[a-f0-9]{6}$/i.test(p.banner))
@@ -151,6 +156,59 @@ function connect(io, s, space, profile, identity, saved, persist) {
     credits -= cost;
     return true;
   }
+  s.on("activity", (song) => {
+    if (!permit()) return;
+    member.activity = clean(song, 80);
+    broadcast();
+  });
+  const prices = [5, 12, 10, 18, 8];
+  function wallet() {
+    if (!g.wallets.has(uid))
+      g.wallets.set(uid, {
+        balance: 30,
+        items: [1, 1, 1, 1, 1],
+        day: -1,
+        log: [],
+      });
+    return g.wallets.get(uid);
+  }
+  function balance() {
+    const w = wallet();
+    tell(uid, "wallet", {
+      ...w,
+      daily: w.day < Math.floor(Date.now() / 86400000),
+      prices,
+    });
+  }
+  function transact(label, delta) {
+    const w = wallet();
+    w.balance += delta;
+    w.log.unshift({ label, delta, time: Date.now() });
+    w.log = w.log.slice(0, 40);
+    balance();
+    persist();
+  }
+  s.on("wallet:get", () => {
+    if (permit()) balance();
+  });
+  s.on("wallet:daily", () => {
+    if (!permit(4)) return;
+    const w = wallet(),
+      day = Math.floor(Date.now() / 86400000);
+    if (w.day >= day) return;
+    w.day = day;
+    transact("Recompensa diária", 20);
+  });
+  s.on("wallet:buy", (id) => {
+    if (!permit(3) || !Number.isInteger(id) || id < 1 || id > 5) return;
+    const w = wallet();
+    if (w.balance < prices[id - 1]) return fail("Saldo insuficiente.");
+    w.items[id - 1]++;
+    transact(
+      ["Planta", "Poltrona", "Mesa", "Som", "Luminária"][id - 1],
+      -prices[id - 1],
+    );
+  });
   s.on("community:action", (v = {}) => {
     if (!v || !permit(2)) return;
     const other = g.users.get(v.to),
@@ -300,6 +358,19 @@ function connect(io, s, space, profile, identity, saved, persist) {
     if (visible(t, uid) && !muted() && permit())
       emit(t, "thread:typing", id, uid);
   });
+  const uploads = require("./attachments.cjs");
+  s.on("file:start", (v, reply) => {
+    if (typeof reply !== "function") return;
+    const t = g.threads.get(v?.id);
+    if (
+      !visible(t, uid) ||
+      !permit(4) ||
+      (!t.members && muted()) ||
+      t.members?.some((x) => block(x, uid) || block(uid, x))
+    )
+      return reply(null);
+    reply(uploads.begin(s, t, v) || null);
+  });
   s.on("thread:write", (v = {}) => {
     const t = g.threads.get(v?.id);
     if (!visible(t, uid) || !permit()) return;
@@ -311,7 +382,10 @@ function connect(io, s, space, profile, identity, saved, persist) {
     if (v.op === "send") {
       const file = v.file;
       let attachment;
-      if (file) {
+      if (file?.key) {
+        attachment = uploads.claim(s, t, file.key);
+        if (!attachment) return fail("Envio expirado ou inválido.");
+      } else if (file) {
         if (
           !permit(4) ||
           typeof file.data !== "string" ||
@@ -349,11 +423,12 @@ function connect(io, s, space, profile, identity, saved, persist) {
       t.messages.push(message);
       while (
         t.messages.length > 100 ||
-        t.messages.reduce((sum, x) => sum + (x.file?.data.length || 0), 0) >
+        t.messages.reduce((sum, x) => sum + (x.file?.data?.length || 0), 0) >
           650000
       ) {
         const old = t.messages.shift();
-        g.storage -= old.file?.data.length || 0;
+        if (old.file?.key) uploads.discard(old.file.key);
+        g.storage -= old.file?.data?.length || 0;
       }
     } else if (!m) return;
     else if (v.op === "edit" && m.uid === uid && body) {
@@ -364,7 +439,8 @@ function connect(io, s, space, profile, identity, saved, persist) {
       (m.uid === uid || (!t.members && admin()))
     ) {
       t.messages.splice(t.messages.indexOf(m), 1);
-      g.storage -= m.file?.data.length || 0;
+      if (m.file?.key) uploads.discard(m.file.key);
+      g.storage -= m.file?.data?.length || 0;
     } else if (v.op === "pin" && (t.members || admin())) m.pin = !m.pin;
     else if (v.op === "react" && reacts.includes(v.emoji)) {
       const users = m.reactions[v.emoji] || [];
@@ -389,6 +465,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
   });
   function snapshot() {
     return {
+      wallets: [...g.wallets],
       name: g.name,
       owner: g.owner,
       roles: g.roles,
@@ -396,6 +473,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
       users: [...g.users]
         .filter(
           ([id, p]) =>
+            g.blocked.has(id) ||
             id === g.owner ||
             p.role !== "Membro" ||
             [...g.threads.values()].some((t) => t.members?.includes(id)) ||
@@ -409,18 +487,76 @@ function connect(io, s, space, profile, identity, saved, persist) {
         k,
         {
           ...t,
-          messages: t.messages
-            .slice(-35)
-            .map((m) => ({
-              ...m,
-              file: undefined,
-              body: m.body || "Anexo expirado",
-            })),
+          messages: t.messages.slice(-35).map((m) => ({
+            ...m,
+            file: undefined,
+            body: m.body || "Anexo expirado",
+          })),
         },
       ]),
     };
   }
   return {
+    tell,
+    audience(v) {
+      const ids = v?.thread ? g.threads.get(v.thread)?.members : [uid, v?.to];
+      if (
+        !ids ||
+        !ids.includes(uid) ||
+        new Set(ids).size < 2 ||
+        ids.some((a) => !g.users.has(a) || ids.some((b) => block(a, b)))
+      )
+        return;
+      if (
+        !ids.some(
+          (a) =>
+            a !== uid &&
+            g.users.get(a).online &&
+            g.users.get(a).status !== "Invisível",
+        )
+      )
+        return;
+      return ids;
+    },
+    decorate(room, cell, item) {
+      const w = wallet(),
+        old = room.furniture[cell],
+        owners = (room.placedBy ??= {});
+      if (old && owners[cell] !== uid && !admin()) {
+        fail("Somente o dono do móvel ou a moderação pode guardá-lo.");
+        return false;
+      }
+      if (item && w.items[item - 1] <= 0) {
+        fail("Compre este móvel na loja do Hotel.");
+        return false;
+      }
+      if (old && owners[cell]) {
+        const prev = g.wallets.get(owners[cell]);
+        if (prev) prev.items[old - 1]++;
+      }
+      if (item) {
+        w.items[item - 1]--;
+        owners[cell] = uid;
+      } else delete owners[cell];
+      balance();
+      return true;
+    },
+    threadFor(mid) {
+      return [...g.threads.values()].find(
+        (t) => !t.members && t.messages.some((m) => m.mid === mid),
+      )?.id;
+    },
+    destination(kind, id) {
+      if (kind === "server") return g.name;
+      if (kind === "user" && id === uid) return member.name;
+      for (const t of g.threads.values())
+        if (
+          !t.members &&
+          ((kind === "channel" && t.id === id) ||
+            (kind === "message" && t.messages.some((m) => m.mid === id)))
+        )
+          return "#" + t.name;
+    },
     snapshot,
     sync,
     admin,

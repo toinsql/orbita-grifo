@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
-  args: ["--no-sandbox"],
+  executablePath: process.env.CHROMIUM||"/usr/bin/chromium",
+  args: ["--use-fake-ui-for-media-stream","--no-sandbox"],
 });
 const url = process.env.URL || "http://localhost:3098";
 try {
@@ -18,7 +18,7 @@ try {
       value: undefined,
     }),
   );
-  await phone.goto(url);
+  await phone.goto(url+"/?grupo="+crypto.randomUUID());await phone.locator(".lobby").getByText("Cine Club").click();
   await phone.locator(".hero button").last().click();
   const apk = await phone.evaluate(async () =>
     Array.from(

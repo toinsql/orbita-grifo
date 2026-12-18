@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 const browser = await chromium.launch({
-  executablePath: "/usr/bin/chromium",
+  executablePath: process.env.CHROMIUM||"/usr/bin/chromium",
   args: [
     "--no-sandbox",
     "--use-fake-device-for-media-stream",
@@ -36,10 +36,10 @@ try {
       if (m.type() === "error") console.log(m.text());
     });
   }
-  await a.goto(process.env.URL || "http://localhost:3000");
+  await a.goto((process.env.URL || "http://localhost:3000")+"/?grupo="+crypto.randomUUID());await a.locator(".lobby").getByText("Cine Club").click();
   await a.waitForSelector(".me");
   await a.waitForTimeout(400);
-  await b.goto(a.url());
+  await b.goto(a.url());await b.locator(".lobby").getByText("Cine Club").click();
   await b.waitForSelector(".me");
   await b.waitForTimeout(300);
   await b.locator(".chair").last().click();

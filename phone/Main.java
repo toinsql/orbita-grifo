@@ -208,7 +208,7 @@ public class Main extends Activity implements RoomLink.Listener {
     name = prefs.getString("name", "Luna");
     avatar = prefs.getInt("avatar", 0);
     noise = prefs.getBoolean("noise", true);
-    want = prefs.getString("room", "cine");
+    want = null;
     sound = new Sound(this);
     fx = new android.media.SoundPool.Builder().setMaxStreams(3).build();
     for (int i = 0; i < tones.length; i++)
@@ -282,7 +282,10 @@ public class Main extends Activity implements RoomLink.Listener {
     for (ImageButton button : new ImageButton[] {mic, cam, cast, messages, leave})
       add(controls, button, 0, 48, 1, 4);
     showChat(false);
-    connect();
+    left=true;
+    status.setText("Escolha um servidor ou abra um convite");
+    if(getIntent().getData()!=null) incoming(getIntent().getData());
+    else startPage();
   }
 
   void showChat(boolean open) {
@@ -368,8 +371,16 @@ public class Main extends Activity implements RoomLink.Listener {
                       "photo",
                       prefs.getString("photo", "")));
               break;
+            case "links:result":
+              JSONObject result=a.optJSONObject(1);
+              if(result!=null&&result.has("path"))shareLink(home+result.optString("path").substring(1));
+              else note("Sem permissão para convidar ou limite atingido.");
+              break;
             case "community":
               community = a.optJSONObject(1);
+              prefs.edit().putString("group",group).apply();
+              if(pendingThread!=null){openThread(pendingThread);pendingThread=null;}
+              else if(showRooms){showRooms=false;menu();}
               break;
             case "opened":
               openThread(a.optString(1));
@@ -404,11 +415,11 @@ public class Main extends Activity implements RoomLink.Listener {
             case "rooms":
               rooms = a.optJSONArray(1);
               if (room == null && !left && want != null) {
-                String r = "cine";
+                String r = null;
                 for (int i = 0; i < rooms.length(); i++)
                   if (want.equals(rooms.optJSONObject(i).optString("id"))) r = want;
                 want = null;
-                client.emit("join", r, inviteCode);
+                if(r!=null) client.emit("join", r, inviteCode);else note("Sala indisponível.");
                 inviteCode = null;
               }
               break;
@@ -572,7 +583,7 @@ public class Main extends Activity implements RoomLink.Listener {
     main.post(
         () -> {
           if (client != link || destroyed || left) return;
-          want = room == null ? "cine" : room.optString("id");
+          if(room!=null)want=room.optString("id");
           reset();
           status.setText("Reconectando…");
           main.postDelayed(
@@ -1011,9 +1022,9 @@ public class Main extends Activity implements RoomLink.Listener {
             }
           } else if (i == ids.size() + 2) invite();
           else if (i == ids.size() + 3) channels();
-          else if (ready()) {
+          else if (link!=null && (i==ids.size() || ready())) {
             boolean edit = i > ids.size();
-            String old = room.optString("id");
+            String old = room==null?"":room.optString("id");
             ask(
                 edit ? "Editar sala" : "Criar sala",
                 "Nome da sala",
@@ -1024,7 +1035,7 @@ public class Main extends Activity implements RoomLink.Listener {
                         "Cenário",
                         Arrays.asList("Noite lilás", "Aurora", "Pôr do sol"),
                         theme -> {
-                          if (ready())
+                          if (link!=null && (!edit || ready()))
                             link.emit(
                                 "custom", obj("name", n, "theme", theme, "id", edit ? old : ""));
                         }));
@@ -1283,10 +1294,12 @@ public class Main extends Activity implements RoomLink.Listener {
 
   void copy() {
     if (!ready()) return;
-    String url = home + "?grupo=" + group + "&sala=" + room.optString("id");
+    link.emit("links:create",obj("kind","invite","room",room.optString("id"),"mins",60,"uses",5));
+  }
+  void shareLink(String url){
     new AlertDialog.Builder(this)
         .setTitle("Convidar amigos")
-        .setMessage("Quem tiver o link pode entrar em todas as salas do grupo.")
+        .setMessage("Convite para os canais públicos e esta sala. Válido por uma hora ou cinco usos.")
         .setPositiveButton(
             "Copiar link",
             (d, w) -> {
@@ -1312,31 +1325,64 @@ public class Main extends Activity implements RoomLink.Listener {
         "Cole o link da sala",
         "",
         500,
-        v -> {
-          Uri u = Uri.parse(v);
-          if (!"https".equals(u.getScheme())
-              || !RoomLink.HOST.equals(u.getAuthority())
-              || !"/".equals(u.getPath())) {
-            note("Use um convite do Concord Sky no Render.");
-            return;
-          }
-          String g = u.getQueryParameter("grupo"), r = u.getQueryParameter("sala");
-          if (g == null
-              || r == null
-              || !g.matches("[-a-z0-9]{8,50}")
-              || !r.matches("[-a-z0-9]{1,50}")) {
-            note("Convite incompleto.");
-            return;
-          }
-          if (link != null) link.close();
-          reset();
-          rooms = new JSONArray();
-          group = g;
-          want = r;
-          inviteCode = u.getQueryParameter("convite");
-          left = false;
-          connect();
+        v -> incoming(Uri.parse(v.trim())));
+  }
+  boolean showRooms;
+  String pendingThread;
+  int invitation;
+  void startPage(){
+    List<String> entries=new ArrayList<>();
+    entries.add("Entrar por convite");
+    entries.add("Criar servidor");
+    if(prefs.contains("group"))entries.add("Abrir último servidor");
+    choose("Concord Sky",entries,i->{
+      if(i==0){invite();return;}
+      if(i==1)group=UUID.randomUUID().toString();
+      want=null;showRooms=true;left=false;connect();
+    });
+  }
+  void incoming(Uri u){
+    int serial=++invitation;
+    if(u==null || !u.isHierarchical() || u.getFragment()!=null){note("Convite inválido.");return;}
+    String path;
+    if("https".equals(u.getScheme()) && RoomLink.HOST.equals(u.getAuthority())){
+      path=u.getPath();
+      if("/".equals(path)){
+        JSONObject dest=obj("group",u.getQueryParameter("grupo"),"room",u.getQueryParameter("sala"),"ticket",u.getQueryParameter("convite"));
+        previewLink("Convite de versão anterior",()->acceptLink(dest));return;
+      }
+    }else if("concordsky".equals(u.getScheme()))path="/"+u.getAuthority()+u.getPath();
+    else{note("Use um convite do Concord Sky.");return;}
+    if(path==null || !path.matches("/(invite|server|user|call|hotel|channel|message)/[a-zA-Z0-9_-]{16}") || u.getQuery()!=null){note("Convite inválido.");return;}
+    requestLink(path,false,serial);
+  }
+  void requestLink(String path,boolean accept,int serial){
+    new Thread(()->{
+      okhttp3.Request.Builder req=new okhttp3.Request.Builder().url(home+"api/links"+path);
+      if(accept)req.post(okhttp3.RequestBody.create(null,new byte[0]));
+      try(okhttp3.Response result=http.newBuilder().followRedirects(false).build().newCall(req.build()).execute()){
+        if(!result.isSuccessful())throw new java.io.IOException();
+        JSONObject d=new JSONObject(result.body().string());
+        main.post(()->{
+          if(destroyed || serial!=invitation)return;
+          if(accept)acceptLink(d);
+          else previewLink(d.optString("title")+" · "+d.optString("by"),()->{if(serial==invitation)requestLink(path,true,serial);});
         });
+      }catch(Exception e){main.post(()->{if(!destroyed&&serial==invitation)note("Convite expirado ou indisponível.");});}
+    }).start();
+  }
+  void previewLink(String label,Runnable yes){
+    new AlertDialog.Builder(this).setTitle(label).setMessage(room==null?"Abrir este destino?":"Sair da chamada atual e abrir este destino?").setNegativeButton("Cancelar",null).setPositiveButton("Abrir",(d,i)->yes.run()).show();
+  }
+  void acceptLink(JSONObject d){
+    String g=d.optString("group"),r=d.optString("room",null);
+    if(!g.matches("[-a-z0-9]{8,50}") || (r!=null&&!r.matches("[-a-z0-9]{1,50}"))){note("Convite inválido.");return;}
+    if(link!=null)link.close();
+    reset();rooms=new JSONArray();group=g;want=r;
+    inviteCode=d.optString("ticket",null);
+    pendingThread="channel".equals(d.optString("kind"))?d.optString("target"):d.optString("thread",null);
+    showRooms=r==null && pendingThread==null;
+    left=false;connect();
   }
 
   void reset() {
@@ -1366,6 +1412,7 @@ public class Main extends Activity implements RoomLink.Listener {
 
   void leave() {
     if (left) {
+      if(want==null){startPage();return;}
       left = false;
       connect();
       return;
@@ -1381,6 +1428,8 @@ public class Main extends Activity implements RoomLink.Listener {
   @Override
   public void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
+    setIntent(intent);
+    if(intent.getData()!=null)incoming(intent.getData());
     if ("orbita.mute".equals(intent.getAction())) stopMic();
     if ("orbita.end".equals(intent.getAction()) && !left) leave();
   }

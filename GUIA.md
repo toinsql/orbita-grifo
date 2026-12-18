@@ -1,3 +1,15 @@
+# Concord Sky 4.0 · Prévia
+
+Abra **Criar servidor**, digite o nome e escolha uma sala. Para convidar, selecione a validade e os usos. Confira o destino antes de aceitar. As salas trancadas exigem um convite de moderação. A edição Lite aceita links de sala no campo de convite. Se a abertura automática for impedida pelo sistema, use a página de prévia.
+
+No computador, visite **Sky Hotel** pela barra lateral sem encerrar a chamada. Clique no piso para andar. Na loja, receba sua recompensa, compre móveis e use o seletor de decoração. Use o botão com o nome da chamada para voltar. O saldo pertence ao servidor atual.
+
+Acesse **Perfil** na página inicial para a conta. A sincronização de identidade depende da configuração do Supabase. Não apague os dados locais antes de verificar o vínculo. Para as configurações de áudio, use a engrenagem do servidor.
+
+O APK auxiliar de compartilhamento não é o aplicativo Android. Esta prévia não inclui atualização Android assinada.
+
+## Referência das versões anteriores
+
 # Concord Sky 3.2 • Beta
 
 ## Bots de música e vídeo

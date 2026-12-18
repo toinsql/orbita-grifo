@@ -1,3 +1,6 @@
+import { Extras, Text } from "./Composer";
+import { origin } from "./clients";
+import { ask, Invite } from "./Portal";
 import React, { useEffect, useRef, useState } from "react";
 import {
   AtSign,
@@ -73,9 +76,12 @@ export function useHub(group) {
       const saved = JSON.parse(localStorage.groups || "{}");
       if (sessionStorage.newGroup === group) {
         sessionStorage.removeItem("newGroup");
-        if (saved[group]) action("rename", { name: saved[group] });
+        if (saved[group]) {
+          action("rename", { name: saved[group] });
+          return;
+        }
       }
-      if (!saved[group])
+      if (saved[group] !== d.name && !sessionStorage.newGroup)
         localStorage.groups = JSON.stringify({ ...saved, [group]: d.name });
     };
     socket.on("community", connected);
@@ -138,7 +144,15 @@ function Badge({ p }) {
       className="hub-avatar"
       style={{ background: palette[p?.avatar || 0] }}
     >
-      {p?.name?.[0]?.toUpperCase() || "?"}
+      {p?.photo ? (
+        <img
+          style={{ width: "100%", height: "100%", borderRadius: "50%" }}
+          alt=""
+          src={p.photo}
+        />
+      ) : (
+        p?.name?.[0]?.toUpperCase() || "?"
+      )}
       <i data-state={p?.online ? p.status : "Offline"} />
     </span>
   );
@@ -152,9 +166,21 @@ function IconButton({ label, children, ...props }) {
 }
 function Person({ p, h }) {
   return (
-    <button className="directory-person" onClick={() => h.person(p)}>
+    <button
+      className="directory-person"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        h.person(p);
+      }}
+      onClick={() => h.person(p)}
+    >
       <Badge p={p} />
-      <b>{p.name}</b>
+      <b>
+        {p.name}
+        {p.activity && (
+          <small style={{ display: "block" }}>♫ {p.activity}</small>
+        )}
+      </b>
       {p.role === "Dono" && <Shield />}
     </button>
   );
@@ -216,6 +242,15 @@ export function Sidebar({
       <div className={"hub-shell " + (panel === "rooms" ? "visible" : "")}>
         <div className="rail">
           <IconButton
+            label="Início"
+            onClick={async () => {
+              if (!room || (await ask("Sair da chamada e voltar ao início?")))
+                location.assign("/");
+            }}
+          >
+            <Compass />
+          </IconButton>
+          <IconButton
             label="Mensagens diretas"
             className={direct ? "current" : ""}
             onClick={() => {
@@ -236,13 +271,13 @@ export function Sidebar({
               label={name}
               className={id === group && !direct ? "current" : ""}
               style={{ "--tint": palette[i % 6] }}
-              onClick={() => {
+              onClick={async () => {
                 if (id === group) {
                   go("geral");
                   P("rooms");
                 } else if (
                   !room ||
-                  confirm("Trocar de grupo e sair da chamada?")
+                  (await ask("Trocar de grupo e sair da chamada?"))
                 )
                   location.assign("/?grupo=" + id);
               }}
@@ -259,8 +294,11 @@ export function Sidebar({
           <Groups group={group} rail />
           <IconButton
             label="Chamada direta P2P"
-            onClick={() => {
-              if (!room || confirm("Sair da sala e abrir a chamada direta?"))
+            onClick={async () => {
+              if (
+                !room ||
+                (await ask("Sair da sala e abrir a chamada direta?"))
+              )
                 location.assign("/?direta");
             }}
           >
@@ -632,6 +670,20 @@ function Manage({ h, room, open, join }) {
               </p>
               {peer.uid !== me?.uid && (
                 <>
+                  {peer.online && !peer.blocked && (
+                    <button
+                      onClick={() =>
+                        window.dispatchEvent(
+                          new CustomEvent("sky-call", {
+                            detail: { to: peer.uid },
+                          }),
+                        )
+                      }
+                    >
+                      <Headphones />
+                      Ligar
+                    </button>
+                  )}
                   <button onClick={() => h.dm(peer)}>
                     <MessageCircle />
                     Mensagem direta
@@ -678,10 +730,10 @@ function Manage({ h, room, open, join }) {
                       {["mute", "kick", "ban"].map((type, i) => (
                         <button
                           key={type}
-                          onClick={() => {
+                          onClick={async () => {
                             if (
                               i === 0 ||
-                              confirm("Remover " + peer.name + "?")
+                              (await ask("Remover " + peer.name + "?"))
                             )
                               run(type, { to: peer.uid });
                           }}
@@ -718,13 +770,21 @@ function Directory({ h }) {
       (filter === "Todos" ||
         (filter === "Online" && v.online) ||
         (filter === "Amigos" && v.friend === "ok") ||
-        (filter === "Pendentes" && v.friend && v.friend !== "ok") ||
+        (filter === "Recebidas" && v.friend === v.uid) ||
+        (filter === "Enviadas" && v.friend === h.data.me) ||
         (filter === "Bloqueados" && v.blocked)),
   );
   return (
     <div className="directory">
       <div className="tabs">
-        {["Todos", "Online", "Amigos", "Pendentes", "Bloqueados"].map((v) => (
+        {[
+          "Todos",
+          "Online",
+          "Amigos",
+          "Recebidas",
+          "Enviadas",
+          "Bloqueados",
+        ].map((v) => (
           <button
             key={v}
             className={v === filter ? "selected" : ""}
@@ -765,11 +825,30 @@ function Directory({ h }) {
   );
 }
 export function HubView({ h, P, room, open }) {
+  const [share, S] = useState(),
+    [notice, N] = useState("");
   const { view, thread, title, go } = h,
     [members, M] = useState(innerWidth > 1100);
   const direct = thread?.members;
   return (
     <main className="hub-content">
+      {share && (
+        <div className="sky-mask">
+          <div className="sky-card">
+            <h2>Compartilhar</h2>
+            <Invite key={share.kind} {...share} toast={N} />
+            <p>{notice}</p>
+            <button
+              onClick={() => {
+                S(null);
+                N("");
+              }}
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
       <header>
         <IconButton label="Menu de canais" onClick={() => P("rooms")}>
           <Menu />
@@ -781,6 +860,32 @@ export function HubView({ h, P, room, open }) {
             <Headphones />
             {room.name}
           </button>
+        )}
+        {direct && (
+          <IconButton
+            label="Ligar para a conversa"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("sky-call", { detail: { thread: thread.id } }),
+              )
+            }
+          >
+            <Headphones />
+          </IconButton>
+        )}
+        {!direct && (
+          <IconButton
+            label={thread ? "Compartilhar canal" : "Compartilhar meu perfil"}
+            onClick={() =>
+              S(
+                thread
+                  ? { kind: "channel", target: thread.id }
+                  : { kind: "user", target: h.data.me },
+              )
+            }
+          >
+            <Link2 />
+          </IconButton>
         )}
         <IconButton label="Nova conversa" onClick={() => h.P("newdm")}>
           <UserPlus />
@@ -795,7 +900,7 @@ export function HubView({ h, P, room, open }) {
         {view === "friends" ? (
           <Directory h={h} />
         ) : thread ? (
-          <Thread key={thread.id} h={h} />
+          <Thread key={thread.id} h={h} share={S} />
         ) : (
           <div className="friend-empty">Conectando ao canal…</div>
         )}
@@ -823,7 +928,7 @@ export function HubView({ h, P, room, open }) {
     </main>
   );
 }
-function Thread({ h }) {
+function Thread({ h, share }) {
   const { thread: t, data, who } = h,
     id = t.id;
   const [rows, R] = useState([]),
@@ -873,7 +978,12 @@ function Thread({ h }) {
     };
   }, [id]);
   useEffect(() => {
-    if (stick.current) end.current?.scrollIntoView();
+    const target = document.getElementById(sessionStorage.focusMessage);
+    if (target) {
+      target.scrollIntoView({ block: "center" });
+      target.style.background = "#393250";
+      sessionStorage.removeItem("focusMessage");
+    } else if (stick.current) end.current?.scrollIntoView();
   }, [rows]);
   const clear = () => {
     E(null);
@@ -885,26 +995,79 @@ function Thread({ h }) {
   };
   const send = (e) => {
     e.preventDefault();
-    if (!socket.connected || (!draft.trim() && !file)) return;
+    if (progress !== null || !socket.connected || (!draft.trim() && !file))
+      return;
+    if (options && options.filter((x) => x.trim()).length < 2) return;
     write(edit ? "edit" : "send", {
       mid: edit?.mid,
       text: draft,
       reply: reply?.mid,
       file,
-      options: options?.split("|"),
+      options,
     });
     stick.current = true;
     clear();
   };
-  function attach(f) {
-    if (!f) return;
-    if (f.size > 112640) return alert("Escolha um arquivo de até 110 KB.");
-    const r = new FileReader();
-    r.onload = () => F({ name: f.name, data: r.result });
-    r.readAsDataURL(f);
+  const swipe = useRef();
+  const controller = useRef(),
+    [progress, G] = useState(null),
+    [failure, H] = useState(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  async function attach(f) {
+    if (!f || edit) return;
+    controller.current?.abort();
+    const abort = (controller.current = new AbortController());
+    G(0);
+    H(null);
+    F(null);
+    let url;
+    try {
+      const key = await socket
+        .timeout(10000)
+        .emitWithAck("file:start", {
+          id,
+          name: f.name,
+          type: f.type,
+          size: f.size,
+        });
+      if (!key)
+        throw Error(
+          "Verifique o tamanho, as permissões e o espaço disponível.",
+        );
+      url = origin + "/api/attachment/" + key;
+      for (let offset = 0; offset < f.size; offset += 1048576) {
+        const chunk = f.slice(offset, offset + 1048576);
+        const r = await fetch(url + "/" + offset, {
+          method: "PUT",
+          body: chunk,
+          signal: abort.signal,
+        });
+        if (!r.ok) throw Error("Envio interrompido.");
+        G(Math.round(((offset + chunk.size) * 100) / f.size));
+      }
+      F({ key, name: f.name });
+    } catch (e) {
+      if (url) fetch(url, { method: "DELETE" }).catch(() => {});
+      if (!abort.signal.aborted) H({ file: f, message: e.message });
+    } finally {
+      if (controller.current === abort) G(null);
+    }
   }
   return (
-    <div className="thread">
+    <div
+      className="thread"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        attach(e.dataTransfer.files[0]);
+      }}
+      onPaste={(e) => {
+        if (e.clipboardData.files.length) {
+          e.preventDefault();
+          attach(e.clipboardData.files[0]);
+        }
+      }}
+    >
       <div className="thread-tools">
         <IconButton
           label="Fixadas"
@@ -949,7 +1112,25 @@ function Thread({ h }) {
               peer = who(m.uid),
               act = (op, v) => write(op, { mid: m.mid, ...v });
             return (
-              <div className="post" key={m.mid}>
+              <div
+                className="post"
+                id={m.mid}
+                key={m.mid}
+                onTouchStart={(e) => (swipe.current = e.touches[0])}
+                onTouchEnd={(e) => {
+                  const a = swipe.current,
+                    b = e.changedTouches[0];
+                  if (
+                    a &&
+                    b.clientX - a.clientX > 70 &&
+                    Math.abs(b.clientY - a.clientY) < 30
+                  ) {
+                    clear();
+                    J(m);
+                    input.current.focus();
+                  }
+                }}
+              >
                 <button onClick={() => peer && h.person(peer)}>
                   <Badge p={peer || m} />
                 </button>
@@ -963,25 +1144,39 @@ function Thread({ h }) {
                   </time>
                   {m.pin && " 📌"}
                   {m.reply && (
-                    <small>
+                    <button
+                      className="quote"
+                      onClick={() =>
+                        document
+                          .getElementById(m.reply.mid)
+                          ?.scrollIntoView({
+                            block: "center",
+                            behavior: "smooth",
+                          })
+                      }
+                    >
                       ↳{" "}
                       {rows
                         .find((a) => a.mid === m.reply.mid)
                         ?.body?.slice(0, 80) || "Mensagem anterior"}
-                    </small>
+                    </button>
                   )}
                   <div className="body-text">
-                    {m.body}
+                    <Text body={m.body} />
                     {m.edited && " (editada)"}
                   </div>
-                  {m.file && (
-                    <a href={m.file.data} download={m.file.name}>
-                      {m.file.data.startsWith("data:image/") ? (
-                        <img alt={m.file.name} src={m.file.data} />
-                      ) : (
-                        m.file.name
-                      )}
-                    </a>
+                  {m.file?.key ? (
+                    <Attachment file={m.file} />
+                  ) : (
+                    m.file && (
+                      <a href={m.file.data} download={m.file.name}>
+                        {m.file.data.startsWith("data:image/") ? (
+                          <img alt={m.file.name} src={m.file.data} />
+                        ) : (
+                          m.file.name
+                        )}
+                      </a>
+                    )
                   )}
                   {m.poll?.options.map((v, index) => (
                     <button
@@ -1013,6 +1208,16 @@ function Thread({ h }) {
                       ))}
                   </div>
                   <div className="post-actions">
+                    {!t.members && (
+                      <IconButton
+                        label="Compartilhar mensagem"
+                        onClick={() =>
+                          share({ kind: "message", target: m.mid })
+                        }
+                      >
+                        <Link2 />
+                      </IconButton>
+                    )}
                     <IconButton
                       label="Reagir"
                       onClick={() => K(emoji === m.mid ? null : m.mid)}
@@ -1050,8 +1255,8 @@ function Thread({ h }) {
                     {(mine || (h.admin && !t.members)) && (
                       <IconButton
                         label="Excluir"
-                        onClick={() =>
-                          confirm("Excluir mensagem?") && act("delete")
+                        onClick={async () =>
+                          (await ask("Excluir mensagem?")) && act("delete")
                         }
                       >
                         <Trash2 />
@@ -1080,6 +1285,23 @@ function Thread({ h }) {
         <div ref={end} />
       </div>
       <form className="composer" onSubmit={send}>
+        {progress !== null && (
+          <div>
+            <progress value={progress} max="100" />
+            {progress}%
+            <button type="button" onClick={() => controller.current.abort()}>
+              Cancelar
+            </button>
+          </div>
+        )}
+        {failure && (
+          <div role="alert">
+            {failure.message}
+            <button type="button" onClick={() => attach(failure.file)}>
+              Reenviar
+            </button>
+          </div>
+        )}
         {(edit || file || reply || options != null) && (
           <div>
             {edit
@@ -1088,12 +1310,35 @@ function Thread({ h }) {
                 ? "Respondendo a " + reply.name
                 : file?.name}
             {options != null && (
-              <input
-                autoFocus
-                value={options}
-                onChange={(e) => O(e.target.value)}
-                placeholder="Separe opções com |"
-              />
+              <div style={{ flex: 1, maxHeight: "32dvh", overflow: "auto" }}>
+                {options.map((v, i) => (
+                  <div key={i} style={{ display: "flex" }}>
+                    <input
+                      autoFocus={i === 0}
+                      required
+                      maxLength={45}
+                      placeholder={"Opção " + (i + 1)}
+                      value={v}
+                      onChange={(e) =>
+                        O(options.map((x, j) => (i === j ? e.target.value : x)))
+                      }
+                    />
+                    {options.length > 2 && (
+                      <IconButton
+                        label="Remover opção"
+                        onClick={() => O(options.filter((_, j) => i !== j))}
+                      >
+                        <X />
+                      </IconButton>
+                    )}
+                  </div>
+                ))}
+                {options.length < 6 && (
+                  <button type="button" onClick={() => O([...options, ""])}>
+                    + Adicionar opção
+                  </button>
+                )}
+              </div>
             )}
             <IconButton label="Cancelar" onClick={clear}>
               <X />
@@ -1104,7 +1349,7 @@ function Thread({ h }) {
           <input
             hidden
             type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain"
+
             ref={upload}
             onChange={(e) => {
               attach(e.target.files[0]);
@@ -1116,7 +1361,15 @@ function Thread({ h }) {
               <IconButton label="Anexar" onClick={() => upload.current.click()}>
                 <Paperclip />
               </IconButton>
-              <IconButton label="Enquete" onClick={() => O("")}>
+              <Extras
+                attach={attach}
+                insert={(x) => {
+                  D((v) => (v + x).slice(0, 1600));
+                  input.current.focus();
+                }}
+                locked={progress !== null}
+              />
+              <IconButton label="Enquete" onClick={() => O(["", ""])}>
                 <BarChart3 />
               </IconButton>
             </>
@@ -1125,7 +1378,9 @@ function Thread({ h }) {
             ref={input}
             value={draft}
             maxLength={1600}
-            placeholder={"Mensagem em " + h.title(t)}
+            placeholder={
+              options ? "Pergunta da enquete" : "Mensagem em " + h.title(t)
+            }
             onChange={(e) => {
               D(e.target.value);
               if (Date.now() - last.current > 1300) {
@@ -1140,6 +1395,43 @@ function Thread({ h }) {
         </div>
         <small>{typing && who(typing)?.name + " está digitando…"}</small>
       </form>
+    </div>
+  );
+}
+
+function Attachment({ file }) {
+  const url = origin + "/api/attachment/" + file.key,
+    dialog = useRef(),
+    [zoom, Z] = useState(false);
+  return (
+    <div className="sky-file">
+      {file.type.startsWith("image/") ? (
+        <>
+          <button onClick={() => dialog.current.showModal()}>
+            <img loading="lazy" src={url} alt={file.name} />
+          </button>
+          <dialog ref={dialog}>
+            <button onClick={() => dialog.current.close()}>Fechar</button>
+            <img
+              style={{
+                maxWidth: zoom ? "none" : "85vw",
+                maxHeight: zoom ? "none" : "75dvh",
+                cursor: "zoom-in",
+              }}
+              onClick={() => Z(!zoom)}
+              src={url}
+              alt={file.name}
+            />
+          </dialog>
+        </>
+      ) : file.type.startsWith("audio/") ? (
+        <audio controls preload="none" src={url} />
+      ) : file.type.startsWith("video/") ? (
+        <video controls preload="metadata" src={url} />
+      ) : null}
+      <a href={url + "?download"} download={file.name}>
+        {file.name} · {(file.size / 1048576).toFixed(2)} MB
+      </a>
     </div>
   );
 }

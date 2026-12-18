@@ -61,6 +61,11 @@ async function search(query, parse) {
       )
       .slice(0, 8)
       .map((x) => ({
+        cover: /^https:\/\/[^/]+\.audius\.co\//.test(
+          x.artwork?.["150x150"] || "",
+        )
+          ? x.artwork["150x150"]
+          : null,
         provider: "Audius",
         kind: "music",
         source: x.id,
@@ -75,6 +80,36 @@ async function search(query, parse) {
     items = await results(
       title.split(/ - | by /i).sort((a, b) => b.length - a.length)[0],
     );
+  const words = (t) =>
+    new Set(
+      t
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter(Boolean),
+    );
+  const requested = words(title);
+  const variants = [
+    "remix",
+    "slowed",
+    "sped",
+    "cover",
+    "live",
+    "acoustic",
+    "instrumental",
+    "karaoke",
+    "nightcore",
+  ];
+  function score(item) {
+    const track = words(item.title + " " + item.artist);
+    let value = 0;
+    for (const word of requested) if (track.has(word)) value += 3;
+    for (const variant of variants)
+      if (track.has(variant) !== requested.has(variant)) value -= 5;
+    return value;
+  }
+  items.sort((a, b) => score(b) - score(a));
   return remember(key, { title, items, original: original?.provider });
 }
 module.exports = { search };

@@ -50,6 +50,31 @@ async function prepare(key) {
   spaces.set(key, rows);
   saved.set(rows, snapshot.hub);
 }
+async function resolveSpace(id) {
+  const k = "space-" + id;
+  if (!spaces.has(k)) {
+    if (!loading.has(k))
+      loading.set(
+        k,
+        prepare(k).finally(() => loading.delete(k)),
+      );
+    await loading.get(k);
+  }
+  return spaces.get(k);
+}
+const inviteMap = (room) => {
+  if (!roomInvites.has(room)) roomInvites.set(room, new Map());
+  const map = roomInvites.get(room);
+  for (const [k, l] of map) if (!l.uses || l.until <= Date.now()) map.delete(k);
+  return map;
+};
+require("./links.cjs").install(app, resolveSpace, (room) => {
+  const map = inviteMap(room);
+  if (map.size >= 80) return;
+  const code = crypto.randomUUID();
+  map.set(code, { uses: 1, until: Date.now() + 120000 });
+  return code;
+});
 io.on("connection", (s) => {
   let pending;
   s.use(async ([event, id], next) => {
@@ -91,6 +116,7 @@ io.on("connection", (s) => {
             scene,
             capacity,
             furniture,
+            placedBy,
             locked,
             playlists,
           }) => ({
@@ -101,6 +127,7 @@ io.on("connection", (s) => {
             scene,
             capacity,
             furniture,
+            placedBy,
             playlists,
             locked,
           }),
@@ -177,18 +204,20 @@ io.on("connection", (s) => {
   function summary() {
     io.to(key).emit(
       "rooms",
-      space.map(
-        ({ id, name, theme, people, capacity, mode, locked, expires }) => ({
-          capacity,
-          mode,
-          locked,
-          expires,
-          id,
-          name,
-          theme,
-          count: Object.keys(people).length,
-        }),
-      ),
+      space
+        .filter((r) => !r.private)
+        .map(
+          ({ id, name, theme, people, capacity, mode, locked, expires }) => ({
+            capacity,
+            mode,
+            locked,
+            expires,
+            id,
+            name,
+            theme,
+            count: Object.keys(people).length,
+          }),
+        ),
     );
   }
   function update() {
@@ -203,6 +232,7 @@ io.on("connection", (s) => {
     if (!current) return;
     revoke();
     if (current.media?.owner === s.id) stopCast(current);
+    if (current.private) require("./private.cjs").leave(current, hub, s);
     s.leave(channel());
     delete current.people[s.id];
     if (!Object.keys(current.people).length) deck.empty(current);
@@ -230,8 +260,7 @@ io.on("connection", (s) => {
         room("games", "Sky Hotel", 2, "hotel"),
       ]);
     space = spaces.get(key);
-    s.join(key);
-    summary();
+
     user = {
       id: s.id,
       name: clean(p?.name, 22) || "Visitante",
@@ -251,7 +280,12 @@ io.on("connection", (s) => {
       saved.get(space),
       persist,
     );
-    if (!hub) return;
+    if (!hub) {
+      space = null;
+      return;
+    }
+    s.join(key);
+    summary();
     hub.sync(p || {});
     if (p?.identity) persist();
     s.emit(
@@ -261,10 +295,8 @@ io.on("connection", (s) => {
         : [{ urls: "stun:stun.l.google.com:19302" }],
     );
   });
-  const inviteMap = (room) => {
-    if (!roomInvites.has(room)) roomInvites.set(room, new Map());
-    return roomInvites.get(room);
-  };
+  require("./private.cjs").attach(s, () => ({ space, hub, user }), room);
+  require("./links.cjs").attach(s, () => ({ space, current, hub, user }));
   s.on("voice:invite", (v) => {
     if (!current || !hub?.admin()) return;
     const map = inviteMap(current);
@@ -288,7 +320,13 @@ io.on("connection", (s) => {
   });
   s.on("join", (id, code) => {
     const next = space?.find((r) => r.id === id);
-    if (!next || next === current) return;
+    if (!hub || !next || next === current) return;
+    if (
+      next.private &&
+      (!next.private.includes(user.uid) ||
+        next.private.some((id) => hub.blocked(id)))
+    )
+      return s.emit("errorMsg", "Chamada privada indisponível.");
     const seat = Array.from({ length: next.capacity }, (_, i) => i).find(
       (i) => !Object.values(next.people).some((p) => p.seat === i),
     );
@@ -482,7 +520,17 @@ io.on("connection", (s) => {
     }
   });
 });
+require("./attachments.cjs").routes(app);
 require("./files.cjs").routes(app);
-app.use(express.static("dist"));
+app.get("/downloads", (_, res) =>
+  res.sendFile(require("node:path").resolve("dist/index.html")),
+);
+app.use(
+  express.static("dist", {
+    setHeaders(res, path) {
+      if (path.endsWith(".html")) res.set("Cache-Control", "no-cache");
+    },
+  }),
+);
 module.exports = server;
 if (require.main === module) server.listen(process.env.PORT || 3000, "0.0.0.0");

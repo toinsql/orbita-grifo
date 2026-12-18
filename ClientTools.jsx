@@ -7,7 +7,7 @@ export function Join({ toast }) {
   function go() {
     const path = parseInvite(value);
     if (!path) return toast("Cole o convite completo do Concord Sky no Render.");
-    location.assign(path);
+    window.dispatchEvent(new CustomEvent("preview-link",{detail:path}));
   }
   return (
     <>

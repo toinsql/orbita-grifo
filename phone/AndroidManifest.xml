@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.vercel.orbitagrifo.mobile" android:versionCode="5" android:versionName="3.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.vercel.orbitagrifo.mobile" android:versionCode="6" android:versionName="4.0">
  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
@@ -12,8 +12,33 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
  <application android:icon="@drawable/planet" android:label="Concord Sky" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">
-  <activity android:supportsPictureInPicture="true" android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize" android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
+  <activity android:launchMode="singleTask" android:supportsPictureInPicture="true" android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize" android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+   <intent-filter android:autoVerify="true">
+   <action android:name="android.intent.action.VIEW"/>
+   <category android:name="android.intent.category.DEFAULT"/>
+   <category android:name="android.intent.category.BROWSABLE"/>
+   <data android:scheme="https" android:host="orbita-grifo.onrender.com"/>
+   <data android:pathPrefix="/invite/"/>
+   <data android:pathPrefix="/call/"/>
+   <data android:pathPrefix="/server/"/>
+   <data android:pathPrefix="/channel/"/>
+   <data android:pathPrefix="/message/"/>
+   <data android:pathPrefix="/user/"/>
+   <data android:pathPrefix="/hotel/"/>
+   </intent-filter>
+   <intent-filter >
+   <action android:name="android.intent.action.VIEW"/>
+   <category android:name="android.intent.category.DEFAULT"/>
+   <category android:name="android.intent.category.BROWSABLE"/>
+   <data android:scheme="concordsky" android:host="invite"/>
+<data android:scheme="concordsky" android:host="call"/>
+<data android:scheme="concordsky" android:host="server"/>
+<data android:scheme="concordsky" android:host="channel"/>
+<data android:scheme="concordsky" android:host="message"/>
+<data android:scheme="concordsky" android:host="user"/>
+<data android:scheme="concordsky" android:host="hotel"/>
+   </intent-filter>
   </activity>
   <service android:name=".Voice" android:exported="false" android:foregroundServiceType="microphone|mediaPlayback" android:stopWithTask="true"/>
   <service android:name=".Cast" android:exported="false" android:foregroundServiceType="mediaProjection"/>

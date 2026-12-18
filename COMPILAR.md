@@ -20,6 +20,14 @@ O cliente usa componentes Android, Canvas, AudioRecord, AudioTrack, Camera2 e Me
 
 Para o Windows, rode `bash native/build.sh` com o alvo GNU, MinGW e windres. O binário orbita-lite.exe é independente. O auxiliar loopback.exe deve ficar ao lado de OrbitaUI.exe em runtime na edição completa. Para instalar a Lite use NSIS com `makensis native/install.nsi`. A edição completa e o APK seguem as instruções anteriores. O layout de assentos é compartilhado por React e Android. Atualize a folha de sprites Android após alterar Cat.jsx com `node cats.mjs` e Chromium instalado em /usr/bin/chromium.
 
-Para habilitar contas na web em um projeto Supabase novo, aplique social.sql e configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY com URL e chave pública. Nunca use service_role no frontend. Defina o site e autorize o retorno à raiz HTTPS da aplicação, configure e-mail e os provedores OAuth no Supabase. VITE_WHATSAPP=true só deve ser usado após configurar um provedor oficial de WhatsApp e validar os custos. O módulo de contas é experimental e exige testes de isolamento e login antes de produção. Banco e provedores externos não são provisionados pelo build.
+Para habilitar contas na web em um projeto Supabase novo, aplique social.sql e configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY com URL e chave pública. Nunca use service_role no frontend. Defina o site e autorize o retorno à raiz HTTPS da aplicação, configure e-mail e os provedores OAuth no Supabase. WhatsApp Premium abre apenas um aviso de indisponibilidade. A migração account-4.sql requer social.sql e deve ser aplicada separadamente. O módulo de contas é experimental e exige testes de isolamento e login antes de produção. Banco e provedores externos não são provisionados pelo build.
 
 Os testes locais são `node room-test.mjs`, `npm test`, `URL=http://localhost:3000 node lounge-test.mjs` e `bash phone/test/run.sh`. Os testes de interface exigem npm run build, npm start e Chromium. Os testes Java usam o SDK descrito no README de phone.
+
+## Versão 4.0
+
+Para habilitar a persistência, use o SHA-256 hexadecimal do texto de ORBITA_STORE em :sha256 de spaces.sql. O valor do segredo deve ter 64 dígitos hexadecimais aleatórios e deve existir apenas no ambiente do serviço. Preserve a chave existente durante atualizações.
+
+A partir do Windows, use o alvo Rust x86_64-pc-windows-gnu, MinGW com x86_64-w64-mingw32-windres e SLINT_STYLE=fluent-dark. A variável SKY_DIST permite ao build Rust completo ler um diretório Vite separado. Gere o frontend do desktop com VITE_CLIENT=desktop e o da web sem essa variável. O teste desktop-test.mjs recebe SKY_PACKAGE apontando para a pasta com Orbita.exe e runtime/OrbitaUI.exe.
+
+O APK requer a chave original. Confira a impressão com apksigner verify --print-certs e compare com a publicada em links.cjs. O identificador é app.vercel.orbitagrifo.mobile e o versionCode é 6. Não assine uma atualização com uma chave nova.

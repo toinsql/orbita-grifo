@@ -134,22 +134,26 @@ fn main() -> Result<(), slint::PlatformError> {
                     )
                 }
                 let url = ui.get_url();
+                let short = url.trim().strip_prefix("https://orbita-grifo.onrender.com/")
+                    .or_else(||url.trim().strip_prefix("concordsky://"))
+                    .and_then(|path|path.split_once('/'))
+                    .filter(|(kind, code)| matches!(*kind,"invite"|"call"|"hotel") && code.len()==16 && code.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-'||b==b'_'));
                 let Some((group, room)) = url
                     .trim()
                     .strip_prefix(PREFIX)
-                    .and_then(|x| x.split_once("&sala="))
+                    .and_then(|x| x.split_once("&sala=")).or(short)
                 else {
                     ui.set_status("Cole o convite completo do Concord Sky".into());
                     return;
                 };
-                if group.len() < 8
+                if short.is_none() && (group.len() < 8
                     || room.is_empty()
                     || [group, room].iter().any(|x| {
                         x.len() > 50
                             || !x
                                 .bytes()
                                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-                    })
+                    }))
                 {
                     ui.set_status("Convite inválido".into());
                     return;

@@ -14,7 +14,10 @@ const port = process.env.ORBITA_PORT;
 const token = process.env.ORBITA_SESSION;
 delete process.env.ORBITA_SESSION;
 if (!/^\d{1,5}$/.test(port) || !/^[0-9a-f]{32}$/.test(token)) {
-  dialog.showErrorBox("Concord Sky", "Abra o aplicativo Concord Sky na pasta principal.");
+  dialog.showErrorBox(
+    "Concord Sky",
+    "Abra o aplicativo Concord Sky na pasta principal.",
+  );
   app.exit();
 }
 const origin = "http://127.0.0.1:" + port;
@@ -29,11 +32,35 @@ const icon = path.join(__dirname, "icon.png");
 app.setName("Concord Sky");
 app.setAppUserModelId("com.orbita.desktop");
 let win, pending;
-if (!app.requestSingleInstanceLock()) {
+const raw = process.argv.find((v) =>
+  /^concordsky:\/\/(invite|hotel|server|call|channel|message|user)\/[\w-]{16}$/.test(
+    v,
+  ),
+);
+let queued = raw,
+  rendererReady = false;
+function deliver() {
+  if (queued && win && rendererReady) {
+    win.webContents.send("sky:link", queued);
+    queued = null;
+  }
+}
+ipcMain.on("sky:ready", (e) => {
+  if (
+    e.senderFrame === win?.webContents.mainFrame &&
+    local(e.senderFrame.url)
+  ) {
+    rendererReady = true;
+    deliver();
+  }
+});
+if (!app.requestSingleInstanceLock({ raw })) {
   app.quit();
   return;
 }
-app.on("second-instance", () => {
+app.on("second-instance", (_, argv, cwd, data) => {
+  if (data?.raw) queued = data.raw;
+  deliver();
   if (!win) return;
   if (win.isMinimized()) win.restore();
   win.show();
@@ -108,16 +135,51 @@ function setup() {
       t === "audio" ? "microfone" : "câmera",
     );
     if (!names.length) return cb(false);
+    const fs = require("node:fs");
+    const file = path.join(app.getPath("userData"), "media.json");
+    let grants = [];
+    try {
+      const values = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (Array.isArray(values)) grants = values;
+    } catch {}
+    if (names.every((n) => grants.includes(n))) return cb(true);
     const approved = dialog.showMessageBoxSync(win, {
       title: "Concord Sky",
       message: "Permitir acesso a " + names.join(" e ") + "?",
       detail: "Você pode desligar o dispositivo nos controles da chamada.",
-      buttons: ["Permitir", "Cancelar"],
+      buttons: ["Permitir uma vez", "Cancelar", "Lembrar neste computador"],
       cancelId: 1,
       defaultId: 0,
       type: "question",
     });
-    cb(approved === 0);
+    if (approved === 2)
+      try {
+        fs.writeFileSync(
+          file,
+          JSON.stringify([...new Set([...names, ...grants])]),
+          { mode: 0o600 },
+        );
+      } catch {}
+    cb(approved === 0 || approved === 2);
+  });
+  ipcMain.on("sky:downloads", (e) => {
+    if (
+      e.senderFrame === win?.webContents.mainFrame &&
+      local(e.senderFrame.url)
+    )
+      require("electron").shell.openExternal(
+        "https://orbita-grifo.onrender.com/downloads",
+      );
+  });
+  ipcMain.on("sky:forget", (e) => {
+    if (
+      e.senderFrame === win?.webContents.mainFrame &&
+      local(e.senderFrame.url)
+    )
+      require("node:fs").rmSync(
+        path.join(app.getPath("userData"), "media.json"),
+        { force: true },
+      );
   });
   ses.setDisplayMediaRequestHandler(async (req, cb) => {
     if (
@@ -194,6 +256,7 @@ function setup() {
   });
   share.setup(win, local);
   const wc = win.webContents;
+  wc.on("did-finish-load", deliver);
   wc.setWindowOpenHandler(() => ({ action: "deny" }));
   for (const event of ["will-navigate", "will-redirect"])
     wc.on(event, (e, url) => {
@@ -201,7 +264,10 @@ function setup() {
     });
   wc.on("will-attach-webview", (e) => e.preventDefault());
   wc.on("did-start-navigation", (e, url, inPlace, main) => {
-    if (main && !inPlace) finish();
+    if (main && !inPlace) {
+      rendererReady = false;
+      finish();
+    }
   });
   win.once("ready-to-show", () => win.show());
   win.on("close", () => finish());
