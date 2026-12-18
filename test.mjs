@@ -1,0 +1,100 @@
+import { chromium } from "playwright";
+const browser = await chromium.launch({
+  executablePath: "/usr/bin/chromium",
+  args: [
+    "--no-sandbox",
+    "--use-fake-device-for-media-stream",
+    "--use-fake-ui-for-media-stream",
+    "--auto-select-desktop-capture-source=Entire screen",
+  ],
+});
+try {
+  const a = await browser.newPage({ viewport: { width: 1366, height: 850 } }),
+    b = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  for (let p of [a, b]) {
+    p.setDefaultTimeout(14000);
+    await p.route("https://www.youtube.com/iframe_api", (route) =>
+      route.fulfill({
+        contentType: "application/javascript",
+        body: `
+    window.YT={Player:class {
+    constructor(node,opts){window.testPlayer=this;this.state=2;this.pos=0;this.opts=opts;setTimeout(opts.events.onReady,5)}
+    getVideoData(){return {}}
+    getPlayerState(){return this.state}
+    getCurrentTime(){return this.pos}
+    playVideo(){this.state=1}
+    pauseVideo(){this.state=2}
+    seekTo(t){this.pos=t}
+    destroy(){}
+    }}
+    window.onYouTubeIframeAPIReady()
+    `,
+      }),
+    );
+    p.on("pageerror", (e) => console.log("ERROR", e));
+    p.on("console", (m) => {
+      if (m.type() === "error") console.log(m.text());
+    });
+  }
+  await a.goto(process.env.URL || "http://localhost:3000");
+  await a.waitForSelector(".me");
+  await a.waitForTimeout(400);
+  await b.goto(a.url());
+  await b.waitForSelector(".me");
+  await b.waitForTimeout(300);
+  await b.locator(".chair").last().click();
+  await a.locator(".compose input").fill("Oi gente!");
+  await a.locator(".compose input").press("Enter");
+  await b.waitForSelector(".bubble");
+  await a.getByTitle("Ligar microfone").click();
+  await a.getByTitle("Ligar câmera").click();
+  await b.waitForFunction(
+    () => document.querySelector("video")?.videoWidth > 0,
+  );
+  await b.waitForFunction(
+    () => document.querySelector("audio")?.currentTime > 0,
+  );
+  console.log(
+    "video ok",
+    await b
+      .locator("audio")
+      .evaluateAll((els) =>
+        els.map((el) => [el.currentTime, el.srcObject?.getTracks()[0].muted]),
+      ),
+  );
+  await a.locator(".controls button").nth(2).click();
+  await b.waitForFunction(
+    () => document.querySelector(".screen video")?.videoWidth > 0,
+  );
+  console.log("screen ok");
+  await a.getByTitle("Sair da chamada").click();
+  await b.waitForSelector(".hero");
+  console.log("leave ok");
+  await a.getByText("Cine Club").last().click();
+  await a.waitForSelector(".me");
+  await a.getByText("YouTube").click();
+  await a.locator(".modal input").fill("https://youtu.be/aqz-KE-bpKQ");
+  await a.locator(".primary").click();
+  await b.waitForFunction(
+    () =>
+      window.testPlayer?.opts.videoId === "aqz-KE-bpKQ" &&
+      window.testPlayer.state === 1,
+  );
+  await a.waitForTimeout(1200);
+  await a.evaluate(() => {
+    window.testPlayer.pos = 32;
+    window.testPlayer.opts.events.onStateChange({ data: 2 });
+  });
+  await b.waitForFunction(
+    () => window.testPlayer.state === 2 && window.testPlayer.pos === 32,
+  );
+  console.log("mock player synchronization ok");
+  await a.getByTitle("Criar sala").click();
+  await a.locator(".modal input").fill("Amigos");
+  await a.locator(".themes button").nth(1).click();
+  await a.locator(".primary").click();
+  await a.waitForSelector(".scene.theme1");
+  console.log("create ok");
+} finally {
+  await browser.close();
+}
