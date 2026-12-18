@@ -17,7 +17,8 @@ module.exports = function extras(io, s, get) {
       !room ||
       limit("ambience", 350) ||
       !index(v?.scene, 10) ||
-      !["normal", "scene", "hotel"].includes(v?.mode)
+      v.mode !== "scene" ||
+      room.mode !== "scene"
     )
       return;
     const cap = v.mode === "scene" && v.scene !== 1 ? 8 : 18;
@@ -35,6 +36,7 @@ module.exports = function extras(io, s, get) {
     room.capacity = cap;
     room.mode = v.mode;
     room.scene = v.scene;
+    get().persist();
     update();
   });
   s.on("step", (v) => {
@@ -80,6 +82,7 @@ module.exports = function extras(io, s, get) {
     room.furniture ??= {};
     if (v.item) room.furniture[v.cell] = v.item;
     else delete room.furniture[v.cell];
+    get().persist();
     update();
   });
   s.on("reaction", (v) => {
@@ -140,6 +143,7 @@ module.exports = function extras(io, s, get) {
     if (
       !room ||
       !peers(room, id) ||
+      get().hub?.blocked(room.people[id].uid) ||
       typeof text !== "string" ||
       !text.trim() ||
       limit("dm", 300)

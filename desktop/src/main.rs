@@ -24,7 +24,7 @@ fn prompt(text: &str, confirm: bool) -> bool {
         MessageBoxW(
             0,
             wide(text).as_ptr(),
-            wide("Órbita").as_ptr(),
+            wide("Concord Sky").as_ptr(),
             if confirm { 0x10000 | 0x124 } else { 0x10 },
         ) == 6
     }
@@ -83,7 +83,7 @@ fn native(mut socket: TcpStream, session: &Session) {
         }
     }
     let _guard = Guard(&session.capture);
-    if !prompt("Transmitir a tela inteira do monitor 1 para a sala, incluindo notificações? Para parar, use Encerrar transmissão no Órbita.",true){reply(&mut socket,"403 Forbidden","text/plain",b"");return}
+    if !prompt("Transmitir a tela inteira do monitor 1 para a sala, incluindo notificações? Para parar, use Encerrar transmissão no Concord Sky.",true){reply(&mut socket,"403 Forbidden","text/plain",b"");return}
     let mut command = Command::new(exe);
     #[cfg(windows)]
     {
@@ -227,7 +227,7 @@ fn main() {
         match launch(&session) {
             Ok(child) => Some(child),
             Err(_) => {
-                prompt("Extraia a pasta inteira do Órbita e mantenha a pasta runtime junto ao executável.",false);
+                prompt("Extraia a pasta inteira do Concord Sky e mantenha a pasta runtime junto ao executável.",false);
                 return;
             }
         }

@@ -24,7 +24,7 @@ try {
         avatar: i % 6,
         hat: i % 4,
         shirt: i % 6,
-        name: "Gato " + i,
+        name: "Amigo " + i,
       });
       s.emit("join", "cine");
     });

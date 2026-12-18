@@ -31,7 +31,7 @@ public final class Voice extends Service {
         10,
         new Notification.Builder(this, "call")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Órbita • Microfone ligado")
+            .setContentTitle("Concord Sky • Microfone ligado")
             .setContentText("Toque para voltar à chamada")
             .setContentIntent(back)
             .setOngoing(true)

@@ -23,7 +23,7 @@ public class Main extends Activity {
     box.setPadding(56,150,56,120);
     scroll.setBackgroundColor(Color.rgb(24,21,36));
     scroll.addView(box);setContentView(scroll);
-    box.addView(label("Órbita Tela",32));
+    box.addView(label("Concord Sky Tela",32));
     box.addView(label("Na sua sala, toque em Compartilhar tela e copie o código. Só use o código gerado no seu próprio celular.",17));
     code=new EditText(this);code.setHint("Código da sala");code.setSingleLine();box.addView(code);
     box.addView(label("Todos na sala verão a imagem enviada pelo servidor, sem áudio interno. Escolha um único app quando possível. Oculte notificações e informações privadas.",15));
@@ -33,7 +33,7 @@ public class Main extends Activity {
     start.setOnClickListener(v->{
       ticket=code.getText().toString().trim();
       if(!ticket.matches("(orbita-grifo[.]vercel[.]app|[a-z0-9-]+[.]onrender[.]com)/[a-f0-9]{24}")){
-        code.setError("Cole o código completo gerado no Órbita.");return;
+        code.setError("Cole o código completo gerado no Concord Sky.");return;
       }
       new AlertDialog.Builder(this).setTitle("Transmitir sua tela?").setMessage("Destino: "+ticket.split("/")[0]+"\nConfirme que é o mesmo site aberto na sua sala.")
       .setNegativeButton("Cancelar",null).setPositiveButton("Continuar",(d,w)->{

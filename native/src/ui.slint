@@ -11,7 +11,7 @@ component Action inherits Rectangle {
 }
 component Caption inherits Text {color:#c5bddb; font-size:13px; overflow:elide;}
 export component Mini inherits Window {
- title:"Órbita • Tela"; always-on-top:true; background:#101016;
+ title:"Concord Sky • Tela"; always-on-top:true; background:#101016;
  preferred-width:440px; preferred-height:260px;
  in property<image> picture;
  Image {source:root.picture;image-fit:contain;}
@@ -22,7 +22,7 @@ export component App inherits Window {
  in-out property<bool> cinema;
  in property<bool> has-film;
  callback seat(int);
- title:"Órbita Lite   •   Windows"; background:#111017;
+ title:"Concord Sky Lite   •   Windows"; background:#111017;
  preferred-width:960px;preferred-height:700px;
  min-width:840px;min-height:640px;
  icon:@image-url("../planet.png");
@@ -53,7 +53,7 @@ export component App inherits Window {
  padding:22px; spacing:12px;
  HorizontalLayout {spacing:10px;height:40px;
  Image {source:@image-url("../planet.png");width:40px;}
- Text {text:"Órbita";font-size:23px;font-weight:800;color:white;vertical-alignment:center;}
+ Text {text:"Concord Sky";font-size:23px;font-weight:800;color:white;vertical-alignment:center;}
  Caption {text:"LITE    /    BETA"; color:#b69afc;vertical-alignment:center;}
  Rectangle {horizontal-stretch:1;}
  Caption {text:root.status;vertical-alignment:center;color:#88e5c3;}
@@ -106,7 +106,7 @@ export component App inherits Window {
     x:projection.width * spot.px - self.width / 2;
     y:projection.height * spot.py - self.width * 0.60;
     if spot.who!="": Image {
-     source:@image-url("../../phone/assets/cats.png");source-clip-x:spot.coat * 256;source-clip-y:spot.outfit * 42;source-clip-width:32;source-clip-height:23;
+     source:@image-url("../../phone/assets/people.png");source-clip-x:spot.coat * 384 + 4;source-clip-y:spot.outfit * 80;source-clip-width:40;source-clip-height:36;
      width:84%;x:parent.width * 0.08;height:61%;image-rendering:pixelated;
     }
     if spot.who!="": Text {y:parent.height * 0.65;width:100%;text:spot.who;color:white;font-size:clamp(8px, parent.width * 0.22,14px);horizontal-alignment:center;overflow:elide;}

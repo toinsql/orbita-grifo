@@ -1,6 +1,7 @@
-import { Groups } from "./Groups";
+import { Start } from "./Direct";
+import { useHub, Sidebar, HubView } from "./Hub";
 import { startDesktopAudio } from "./Mixer";
-import { Cat, Wardrobe } from "./Cat";
+import { Human, Wardrobe } from "./Human";
 import { layout } from "./seats";
 import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -80,26 +81,10 @@ const icons = [Clapperboard, Coffee, Gamepad2],
   themes = ["Noite lilás", "Aurora", "Pôr do sol"];
 function Avatar({ n = 0, photo }) {
   if (photo) return <img alt="" className="avatar" src={photo} />;
-  const base = colors[n],
-    d = "#22152e";
   return (
-    <svg viewBox="0 0 24 24" className="avatar" shapeRendering="crispEdges">
-      <path
-        fill={d}
-        d="M2 24v-4h2v-3H1V8h2V2h5v2h2v1h4V4h2V2h5v6h2v9h-3v3h2v4Z"
-      />
-      <path
-        fill={base}
-        d="M4 23v-4h2v-3H3V9h2V4h2v2h2v1h6V6h2V4h2v5h2v7h-3v3h2v4Z"
-      />
-      <path fill="#fff" opacity=".46" d="M5 9V4h2v5h12v1H5v3H3V9Z" />
-      <path fill="#fff1db" d="M8 14h8v3H8zM9 20h6v4H9z" />
-      <path
-        fill={d}
-        d="M6 11h2v3H6zm10 0h2v3h-2zm-5 2h2v2h-2zm-2 2h2v1H9zm4 0h2v1h-2zM6 17h12v2H6z"
-      />
-      <path fill="#ff779f" d="M4 14h3v1H4zm13 0h3v1h-3z" />
-    </svg>
+    <div className="avatar" style={{ background: colors[n] }}>
+      <Human head p={{ avatar: n }} />
+    </div>
   );
 }
 function Btn({ label, children, ...p }) {
@@ -170,12 +155,12 @@ function PhoneHelp({ toast, close }) {
   return (
     <>
       <p>
-        O navegador não captura a tela neste Android. Use o Órbita Tela para
-        enviar a imagem pelo servidor, sem áudio interno. Todos na sala poderão
-        ver a transmissão.
+        O navegador não captura a tela neste Android. Use o Concord Sky Tela
+        para enviar a imagem pelo servidor, sem áudio interno. Todos na sala
+        poderão ver a transmissão.
       </p>
       <a className="download" download href="/orbita.apk">
-        1. Baixar Órbita Tela · Android 10+
+        1. Baixar Concord Sky Tela · Android 10+
       </a>
       <p>
         Instale o APK e volte aqui. Gere um código válido por 2 minutos. Não
@@ -206,8 +191,8 @@ function PhoneHelp({ toast, close }) {
             Copiar código
           </button>
           <p>
-            3. Cole no Órbita Tela e confirme a captura. Para encerrar, toque em
-            Parar na notificação ou no app.
+            3. Cole no Concord Sky Tela e confirme a captura. Para encerrar,
+            toque em Parar na notificação ou no app.
           </p>
         </>
       )}
@@ -252,7 +237,7 @@ function Chair({ spot, i, p, msg, click }) {
           ) : p.photo ? (
             <img className="avatar" src={p.photo} />
           ) : (
-            <Cat p={p} dir={0} head />
+            <Human p={p} dir={0} head />
           )}
           <span className={me ? "tag me" : "tag"}>
             {p.mic ? <Mic /> : <MicOff />}
@@ -268,6 +253,8 @@ function Chair({ spot, i, p, msg, click }) {
 }
 const emojis = Array.from("😂😍🥹😎🤩😅😭😮😴🥳😺👻💜🔥👏👍🎉🍿🎮✨");
 function App() {
+  const h = useHub(space),
+    [creating, setCreating] = useState("scene");
   const [walking, walk] = useState(false),
     [item, place] = useState(-1);
 
@@ -314,18 +301,22 @@ function App() {
     G(false);
   };
   const join = (v) => {
-    if (v !== active) socket.emit("join", v);
+    if (v !== active)
+      socket.emit(
+        "join",
+        v,
+        v === params.get("sala") ? params.get("convite") : null,
+      );
     P("");
   };
   useEffect(() => {
     const refresh = () => redraw((n) => n + 1);
     socket.on("connect", () => {
       O(true);
-      socket.emit(
-        "init",
-        space,
-        JSON.parse(localStorage.profile || "null") || profile,
-      );
+      socket.emit("init", space, {
+        ...(JSON.parse(localStorage.profile || "null") || profile),
+        identity: (localStorage.concordIdentity ||= crypto.randomUUID()),
+      });
     });
     socket.on("rooms", (v) => {
       list(v);
@@ -335,7 +326,10 @@ function App() {
         join(next);
       }
     });
-    socket.on("created", join);
+    socket.on("created", (id) => {
+      h.go("");
+      join(id);
+    });
     socket.on("position", (id, pos) =>
       R((r) =>
         !r?.people[id]
@@ -515,7 +509,9 @@ function App() {
     C(false);
     wanted = null;
   }
-  const open = (d) => {
+  const open = (d, mode) => {
+    h.P("");
+    if (d === "Criar sala") setCreating(mode || "scene");
     P("");
     D(d);
   };
@@ -532,86 +528,25 @@ function App() {
     <div className="app">
       {desktop && <SharePicker />}
       {panel && <div className="shade" onClick={() => P("")} />}
-      <aside className={panel === "rooms" ? "show" : ""}>
-        <div className="brand">
-          <img width="40" src="/planet.svg" alt="" />
-          Órbita
-        </div>
-        {(desktop || phone) && (
-          <button
-            className="joinLink"
-            onClick={() => open("Entrar por convite")}
-          >
-            <Link2 />
-            Entrar por convite
-          </button>
-        )}
-        <Groups group={space} />
-        <div className="section">
-          Salas
-          <Btn label="Criar sala" onClick={() => open("Criar sala")}>
-            <Plus />
-          </Btn>
-        </div>
-        <nav>
-          {rooms.map((v) => {
-            const Icon = icons[v.theme];
-            return (
-              <React.Fragment key={v.id}>
-                <button
-                  className={room?.id === v.id ? "selected" : ""}
-                  onClick={() => join(v.id)}
-                >
-                  <Icon />
-                  <b>{v.name}</b>
-                  {v.count > 0 && (
-                    <small>
-                      <Users />
-                      {v.count}
-                    </small>
-                  )}
-                </button>
-                {room?.id === v.id &&
-                  people.map((p) => (
-                    <button
-                      key={p.id}
-                      className="person"
-                      onClick={() =>
-                        open(p.id === id ? "Meu perfil" : "Participantes")
-                      }
-                    >
-                      <Avatar n={p.avatar} photo={p.photo} />
-                      <b>
-                        {p.name}
-                        {p.id === id && <em> (você)</em>}
-                      </b>
-                      {p.mic ? <Mic /> : <MicOff />}
-                    </button>
-                  ))}
-              </React.Fragment>
-            );
-          })}
-          <button className="new" onClick={() => open("Criar sala")}>
-            <Plus />
-            Criar sala
-          </button>
-        </nav>
-        <div className="account">
-          <button onClick={() => open("Meu perfil")}>
-            <span className="pic">
-              <Avatar n={profile.avatar} photo={profile.photo} />
-            </span>
-            <b>
-              {profile.name}
-              <small>{online ? "Online" : "Reconectando"}</small>
-            </b>
-          </button>
-          <Btn label="Configurações" onClick={() => open("Configurações")}>
-            <Settings />
-          </Btn>
-        </div>
-      </aside>
-      <main>
+      <Sidebar
+        {...{
+          h,
+          room,
+          rooms,
+          join,
+          open,
+          profile,
+          people,
+          Avatar,
+          panel,
+          P,
+          toggle,
+          leave,
+          online,
+        }}
+      />
+      {h.view && <HubView {...{ h, P, room, open }} />}
+      <main className={h.view ? "voice-hidden" : ""}>
         <header>
           <Btn label="Salas" className="mobile" onClick={() => P("rooms")}>
             <Menu />
@@ -627,7 +562,11 @@ function App() {
           )}
           {room && (
             <>
-              <button className="title" onClick={() => open("Editar sala")}>
+              <button
+                className="title"
+                disabled={!h.admin}
+                onClick={() => open("Editar sala")}
+              >
                 <RoomIcon />
                 <b>{room.name}</b>
                 <ChevronDown />
@@ -893,7 +832,7 @@ function App() {
           </div>
         )}
       </main>
-      {chat && room && (
+      {!h.view && chat && room && (
         <section className="chat">
           <header>
             <MessageSquare />
@@ -970,7 +909,17 @@ function App() {
       {dialog && (
         <Modal
           change={(i) => toggle(i, undefined, false, true)}
-          {...{ dialog, profile, room, people, noise, filter, toast }}
+          {...{
+            dialog,
+            profile,
+            room,
+            people,
+            noise,
+            filter,
+            toast,
+            creating,
+            h,
+          }}
           start={(index, native) => {
             D("");
             toggle(2, index, native, true);
@@ -992,6 +941,8 @@ function App() {
   );
 }
 function Modal({
+  creating,
+  h,
   change,
   dialog: d,
   start,
@@ -1004,6 +955,17 @@ function Modal({
   close,
   save,
 }) {
+  const [locked, L] = useState(false),
+    [temporary, Y] = useState(false),
+    [link, V] = useState(address(room?.id || "cine")),
+    [bio, J] = useState(profile.bio || ""),
+    [status, Q] = useState(profile.status || "Online"),
+    [banner, W] = useState(profile.banner || "#624cbe");
+  useEffect(() => {
+    const ticket = (id, c) => V(address(id) + "&convite=" + c);
+    socket.on("voice:invite", ticket);
+    return () => socket.off("voice:invite", ticket);
+  }, []);
   const [shirt, wear] = useState(profile.shirt || 0),
     [hat, accessory] = useState(profile.hat || 0);
   const [photo, setPhoto] = useState(profile.photo || "");
@@ -1038,8 +1000,21 @@ function Modal({
           id: edit ? room.id : null,
           name,
           theme: choice,
+          mode: creating,
+          locked,
+          temporary,
         });
-      else save({ name: name.trim(), avatar: choice, photo, shirt, hat });
+      else
+        save({
+          name: name.trim(),
+          avatar: choice,
+          photo,
+          shirt,
+          hat,
+          bio,
+          status,
+          banner,
+        });
     }
     close();
   }
@@ -1066,21 +1041,28 @@ function Modal({
         ) : invite ? (
           <>
             <p>
-              Quem tiver o link pode entrar na sala e acessar as outras salas do
-              grupo.
+              O link dá acesso aos canais públicos do grupo.{" "}
+              {room?.locked &&
+                "Para entrar nesta sala, gere um convite temporário."}
             </p>
-            <input
-              readOnly
-              value={address(room?.id)}
-              onFocus={(e) => e.target.select()}
-            />
+            {room && h.admin && (
+              <button
+                type="button"
+                onClick={() =>
+                  socket.emit("voice:invite", { mins: 60, uses: 5 })
+                }
+              >
+                Gerar convite para sala trancada · 1 hora · 5 usos
+              </button>
+            )}
+            <input readOnly value={link} onFocus={(e) => e.target.select()} />
             <button
               type="button"
               className="primary"
               onClick={async () => {
                 try {
-                  if (phone) window.prompt("orbita-copy", address(room.id));
-                  else await navigator.clipboard.writeText(address(room.id));
+                  if (phone) window.prompt("orbita-copy", link);
+                  else await navigator.clipboard.writeText(link);
                   toast("Link copiado!");
                 } catch {
                   toast("Selecione o link para copiar.");
@@ -1115,7 +1097,31 @@ function Modal({
               />
             </label>
             {personal && (
-              <Wardrobe avatar={choice} {...{ shirt, hat, wear, accessory }} />
+              <>
+                <Wardrobe
+                  avatar={choice}
+                  {...{ shirt, hat, wear, accessory }}
+                />
+                <input
+                  placeholder="Sobre mim"
+                  maxLength={120}
+                  value={bio}
+                  onChange={(e) => J(e.target.value)}
+                />
+                <div className="flags">
+                  <select value={status} onChange={(e) => Q(e.target.value)}>
+                    {["Online", "Ausente", "Ocupado", "Invisível"].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                  <input
+                    aria-label="Cor do perfil"
+                    type="color"
+                    value={banner}
+                    onChange={(e) => W(e.target.value)}
+                  />
+                </div>
+              </>
             )}
             {personal && (
               <div className="devices">
@@ -1172,19 +1178,41 @@ function Modal({
               </>
             )}
             {custom && (
-              <div className="themes">
-                {themes.map((v, i) => (
-                  <button
-                    type="button"
-                    key={i}
-                    className={"theme" + i + (choice === i ? " active" : "")}
-                    onClick={() => pick(i)}
-                  >
-                    <Art sky />
-                    {v}
-                  </button>
-                ))}
-              </div>
+              <>
+                {!edit && (
+                  <div className="flags">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={locked}
+                        onChange={(e) => L(e.target.checked)}
+                      />
+                      Trancar sala
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={temporary}
+                        onChange={(e) => Y(e.target.checked)}
+                      />
+                      Temporária
+                    </label>
+                  </div>
+                )}
+                <div className="themes">
+                  {themes.map((v, i) => (
+                    <button
+                      type="button"
+                      key={i}
+                      className={"theme" + i + (choice === i ? " active" : "")}
+                      onClick={() => pick(i)}
+                    >
+                      <Art sky />
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
             {yt && (
               <p>
@@ -1205,4 +1233,8 @@ function Modal({
     </div>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <Start>
+    <App />
+  </Start>,
+);

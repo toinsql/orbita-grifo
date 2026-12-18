@@ -1,5 +1,4 @@
-import { Loft } from "./Hotel";
-import { Cat } from "./Cat";
+import { Human } from "./Human";
 import React, { useState, useEffect, useRef } from "react";
 import { socket, local, track } from "./call";
 import {
@@ -112,24 +111,6 @@ export function Lounge({ room, walking, walk, item, place, toast }) {
   const pop = (name) => toggle(popup === name ? "" : name);
   return (
     <div className="lounge">
-      {[
-        [Users, "normal", "Call"],
-        [Armchair, "scene", "Cenário"],
-        [Building2, "hotel", "Hotel"],
-      ].map(([Icon, key, label]) => (
-        <button
-          key={key}
-          className={key === mode ? "chosen" : ""}
-          title={label}
-          onClick={() => {
-            choose(key, scene);
-            toggle("");
-          }}
-        >
-          <Icon />
-          {label}
-        </button>
-      ))}
       {mode === "scene" && (
         <>
           <select
@@ -158,13 +139,19 @@ export function Lounge({ room, walking, walk, item, place, toast }) {
           aria-label="Decorar"
           onChange={(e) => place(+e.target.value)}
         >
-          {["Andar", "Apagar", "Planta", "Poltrona", "Mesa", "Som", "Gato"].map(
-            (v, i) => (
-              <option key={v} value={i - 1}>
-                {v}
-              </option>
-            ),
-          )}
+          {[
+            "Andar",
+            "Apagar",
+            "Planta",
+            "Poltrona",
+            "Mesa",
+            "Som",
+            "Luminária",
+          ].map((v, i) => (
+            <option key={v} value={i - 1}>
+              {v}
+            </option>
+          ))}
         </select>
       )}
       <button title="Resenha" onClick={() => pop("fun")}>
@@ -349,11 +336,10 @@ export function World({ room, walking, item, avatar, now }) {
   }, [pos, hotel, walking]);
   const xy = (x, y) =>
     hotel
-      ? { left: 50 + (x - y) * 4.8 + "%", top: 24 + (x + y) * 3.65 + "%" }
+      ? { left: 50 + (x - y) * 4.45 + "%", top: 37.7 + (x + y) * 2.98 + "%" }
       : { left: 9 + x * 9 + "%", top: 57 + y * 4 + "%" };
   return (
     <div className={"world " + (hotel ? "iso" : "")}>
-      {hotel && <Loft />}
       {Array.from({ length: 100 }, (_, i) => {
         const x = i % 10,
           y = Math.floor(i / 10);
@@ -367,15 +353,23 @@ export function World({ room, walking, item, avatar, now }) {
                 ? socket.emit("decorate", { cell: i, item })
                 : socket.emit("step", { x, y })
             }
-          >
-            {hotel && (
-              <span>
-                {["", "🪴", "🛋️", "🪵", "📻", "🐈"][room.furniture?.[i]]}
-              </span>
-            )}
-          </button>
+          ></button>
         );
       })}
+      {hotel &&
+        Object.entries(room.furniture || {}).map(([cell, i]) => {
+          const x = cell % 10,
+            y = Math.floor(cell / 10);
+          return (
+            <img
+              className="prop"
+              key={cell}
+              alt=""
+              style={{ ...xy(x, y), zIndex: x + y + 1 }}
+              src={"/prop" + i + ".png"}
+            />
+          );
+        })}
       {Object.values(room.people).map((p) => {
         let { x, y } = p.pos || { x: p.seat, y: 6 },
           m = room.chat.findLast((m) => m.id === p.id && now - m.time < 5800);
@@ -389,7 +383,7 @@ export function World({ room, walking, item, avatar, now }) {
               key={x + "-" + y}
               className={dancing[p.id] > now ? "dance" : ""}
             >
-              {hotel ? <Cat p={p} /> : avatar(p)}
+              {hotel ? <Human p={p} walking={p.pos?.dir != null} /> : avatar(p)}
             </div>
             <b>{p.name}</b>
             {m && <span>{m.text}</span>}

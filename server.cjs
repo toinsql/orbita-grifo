@@ -7,7 +7,8 @@ const express = require("express"),
     transports: ["websocket"],
     maxHttpBufferSize: 210000,
   });
-const spaces = new Map();
+const spaces = new Map(),
+  roomInvites = new WeakMap();
 const tickets = new Map(),
   casts = new WeakMap();
 function stopCast(room) {
@@ -18,24 +19,90 @@ function stopCast(room) {
   if (room.media?.type === "android") room.media = null;
 }
 const clean = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
-function room(id, name, theme) {
+function room(id, name, theme, mode = "scene") {
   return {
     id,
     name,
     theme,
     capacity: 18,
     scene: 1,
-    mode: "scene",
+    mode,
+    furniture:
+      mode === "hotel"
+        ? { 10: 1, 20: 4, 3: 1, 24: 2, 25: 3, 26: 2 }
+        : undefined,
     people: {},
     chat: [],
     media: null,
   };
 }
+const storage = require("./persistence.cjs"),
+  loading = new Map(),
+  saved = new WeakMap();
+async function prepare(key) {
+  const snapshot = await storage.load(key);
+  if (!snapshot) return;
+  const rows = snapshot.rooms.map((v) => ({
+    ...room(v.id, v.name, v.theme, v.mode),
+    ...v,
+  }));
+  spaces.set(key, rows);
+  saved.set(rows, snapshot.hub);
+}
 io.on("connection", (s) => {
-  let space, current, user, key;
+  let pending;
+  s.use(async ([event, id], next) => {
+    if (
+      event === "init" &&
+      !pending &&
+      typeof id === "string" &&
+      /^[-a-z0-9]{8,50}$/.test(id)
+    ) {
+      const k = "space-" + id;
+      if (!spaces.has(k)) {
+        if (!loading.has(k))
+          loading.set(
+            k,
+            prepare(k).finally(() => loading.delete(k)),
+          );
+        pending = loading.get(k);
+      }
+    }
+    try {
+      if (pending) await pending;
+      next();
+    } catch {
+      s.emit("errorMsg", "Não foi possível carregar o grupo. Tente novamente.");
+      s.disconnect();
+    }
+  });
+  function persist() {
+    if (!space || !hub) return;
+    storage.save(key, () => ({
+      rooms: space
+        .filter((r) => !r.expires)
+        .map(
+          ({ id, name, theme, mode, scene, capacity, furniture, locked }) => ({
+            id,
+            name,
+            theme,
+            mode,
+            scene,
+            capacity,
+            furniture,
+            locked,
+          }),
+        ),
+      hub: hub.snapshot(),
+    }));
+  }
+
+  let space, current, user, key, hub;
   let ticket, casting;
   require("./room-extra.cjs")(io, s, () => ({
     room: current,
+    hub,
+    persist,
     user,
     update,
     channel,
@@ -94,12 +161,18 @@ io.on("connection", (s) => {
   function summary() {
     io.to(key).emit(
       "rooms",
-      space.map(({ id, name, theme, people }) => ({
-        id,
-        name,
-        theme,
-        count: Object.keys(people).length,
-      })),
+      space.map(
+        ({ id, name, theme, people, capacity, mode, locked, expires }) => ({
+          capacity,
+          mode,
+          locked,
+          expires,
+          id,
+          name,
+          theme,
+          count: Object.keys(people).length,
+        }),
+      ),
     );
   }
   function update() {
@@ -129,11 +202,12 @@ io.on("connection", (s) => {
     )
       return;
     key = "space-" + id;
+    s.data.group = id;
     if (!spaces.has(key))
       spaces.set(key, [
         room("cine", "Cine Club", 0),
-        room("chill", "Chill Zone", 1),
-        room("games", "Game Night", 2),
+        room("chill", "Call geral", 1, "normal"),
+        room("games", "Sky Hotel", 2, "hotel"),
       ]);
     space = spaces.get(key);
     s.join(key);
@@ -148,6 +222,18 @@ io.on("connection", (s) => {
       mic: false,
       cam: false,
     };
+    hub = require("./community.cjs")(
+      io,
+      s,
+      space,
+      user,
+      typeof p?.identity === "string" ? p.identity : "",
+      saved.get(space),
+      persist,
+    );
+    if (!hub) return;
+    hub.sync(p || {});
+    if (p?.identity) persist();
     s.emit(
       "ice",
       process.env.ICE_SERVERS
@@ -155,7 +241,32 @@ io.on("connection", (s) => {
         : [{ urls: "stun:stun.l.google.com:19302" }],
     );
   });
-  s.on("join", (id) => {
+  const inviteMap = (room) => {
+    if (!roomInvites.has(room)) roomInvites.set(room, new Map());
+    return roomInvites.get(room);
+  };
+  s.on("voice:invite", (v) => {
+    if (!current || !hub?.admin()) return;
+    const map = inviteMap(current);
+    for (const [key, val] of map) if (val.until < Date.now()) map.delete(key);
+    if (map.size >= 40) return;
+    const code = crypto.randomUUID();
+    map.set(code, {
+      uses: [1, 5, 18].includes(v?.uses) ? v.uses : 1,
+      until:
+        Date.now() + ([15, 60, 1440].includes(v?.mins) ? v.mins : 60) * 60000,
+    });
+    s.emit("voice:invite", current.id, code);
+  });
+  s.on("voice:lock", () => {
+    if (!current || !hub?.admin()) return;
+    current.locked = !current.locked;
+    persist();
+    hub.log((current.locked ? "Trancou " : "Abriu ") + current.name);
+    summary();
+    update();
+  });
+  s.on("join", (id, code) => {
     const next = space?.find((r) => r.id === id);
     if (!next || next === current) return;
     const seat = Array.from({ length: next.capacity }, (_, i) => i).find(
@@ -163,6 +274,12 @@ io.on("connection", (s) => {
     );
     if (seat === undefined)
       return s.emit("errorMsg", "Sala cheia. Escolha outra sala.");
+    if (next.locked && !hub?.admin()) {
+      const invite = inviteMap(next).get(code);
+      if (!invite || invite.until < Date.now() || !invite.uses)
+        return s.emit("errorMsg", "Sala trancada. Peça um convite válido.");
+      invite.uses--;
+    }
     leave();
     current = next;
     user.seat = seat;
@@ -197,6 +314,8 @@ io.on("connection", (s) => {
   });
   s.on("custom", (p) => {
     if (!space || !clean(p?.name, 24) || ![0, 1, 2].includes(p.theme)) return;
+    if (!hub?.admin())
+      return s.emit("errorMsg", "Somente a moderação pode editar salas.");
     if (p.id && current?.id === p.id) {
       current.name = clean(p.name, 24);
       current.theme = p.theme;
@@ -204,10 +323,30 @@ io.on("connection", (s) => {
     } else {
       if (space.length >= 20)
         return s.emit("errorMsg", "Limite de 20 salas atingido.");
-      const r = room(crypto.randomUUID(), clean(p.name, 24), p.theme);
+      const r = room(
+        crypto.randomUUID(),
+        clean(p.name, 24),
+        p.theme,
+        ["hotel", "normal", "scene"].includes(p.mode) ? p.mode : "scene",
+      );
+      r.locked = p.locked === true;
+      if (p.temporary === true) {
+        r.expires = Date.now() + 3600000;
+        const group = space;
+        const timer = setInterval(() => {
+          if (!Object.keys(r.people).length) {
+            const i = group.indexOf(r);
+            if (i >= 0) group.splice(i, 1);
+            summary();
+            clearInterval(timer);
+          }
+        }, 3600000);
+        timer.unref();
+      }
       space.push(r);
       s.emit("created", r.id);
     }
+    persist();
     summary();
   });
   s.on("profile", (p) => {
@@ -220,6 +359,7 @@ io.on("connection", (s) => {
       user.avatar = p.avatar;
     for (const k of ["mic", "cam"])
       if (typeof p[k] === "boolean") user[k] = p[k];
+    if (p.name || p.status || p.bio !== undefined) hub?.sync(p);
     if (current) update();
   });
   s.on("seat", (i) => {
@@ -235,7 +375,7 @@ io.on("connection", (s) => {
     }
   });
   s.on("message", (m) => {
-    if (!current || !clean(m, 400)) return;
+    if (!current || hub?.muted() || !clean(m, 400)) return;
     current.chat.push({
       id: user.id,
       name: user.name,

@@ -390,7 +390,7 @@ img.avatar {
   width: 1.2cqw;
   height: 1.2cqw;
 }
-.painted .chair .cat,
+.painted .chair .human,
 .painted .chair .avatar,
 .painted .chair .face {
   position: absolute;
@@ -414,11 +414,11 @@ img.avatar {
 .painted .chair:has(.bubble) {
   z-index: 4;
 }
-.cat {
+.human {
   width: 100%;
   height: auto;
 }
-.walker .cat {
+.walker .human {
   filter: drop-shadow(0 0.45cqw #20173377);
 }
 .walker .paw {
@@ -438,7 +438,7 @@ img.avatar {
   align-items: center;
   gap: 8px;
 }
-.wardrobe .cat {
+.wardrobe .human {
   width: 92px;
 }
 .swatches {
@@ -486,8 +486,8 @@ img.avatar {
   box-shadow: none;
   transform: translate(-50%, -50%);
   border: 0;
-  width: 9.6%;
-  height: 7.3%;
+  width: 8.9%;
+  height: 5.96%;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 .world.iso button:hover {
@@ -505,12 +505,12 @@ img.avatar {
   font-size: clamp(8px, 1.35cqw, 14px);
 }
 .scene.hotel {
-  aspect-ratio: 1.38;
-  width: min(100cqw, 138cqh);
+  aspect-ratio: 1.5;
+  width: min(100cqw, 150cqh);
   height: auto;
   flex: none;
 }
-.painted .chair .cat {
+.painted .chair .human {
   bottom: 55%;
   clip-path: polygon(0 0, 100% 0, 100% 99%, 65% 93%, 30% 93%, 0 100%);
 }
@@ -523,4 +523,66 @@ img.avatar {
 }
 .world.iso {
   background: radial-gradient(#503254, #211735 65%, #1a1829);
+}
+.world.iso {
+  background: #181629 url(/skyloft.png) center/100% 100% no-repeat;
+}
+.iso .walker {
+  width: 8.2%;
+  transform: translate(-50%, -91%);
+  line-height: 1.2;
+}
+.iso .walker:before {
+  content: "";
+  position: absolute;
+  inset: 82% 11% 2%;
+  background: #36193260;
+  border-radius: 50%;
+}
+.human {
+  position: relative;
+  aspect-ratio: 3/5;
+  overflow: hidden;
+  pointer-events: none;
+}
+.human > div {
+  position: absolute;
+  inset: 0;
+  background: url(/people0.png) no-repeat;
+  background-size: 4800% 2400%;
+  image-rendering: pixelated;
+}
+.human.portrait {
+  aspect-ratio: 1;
+}
+.human.portrait > div {
+  inset: 0 -13.16% auto;
+  aspect-ratio: 3/5;
+}
+.human.moving > div {
+  animation: pace 0.26s steps(1);
+}
+@keyframes pace {
+  0% {
+    background-image: url(/people1.png);
+  }
+  40% {
+    background-image: url(/people0.png);
+  }
+  65% {
+    background-image: url(/people-1.png);
+  }
+}
+.wardrobe > button {
+  padding: 2px;
+  background: #28243a;
+}
+.world .prop {
+  position: absolute;
+  width: 9.4%;
+  height: auto;
+  transform: translate(-50%, -79%);
+  pointer-events: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0.5cqw 0.24cqw #411f3677);
 }

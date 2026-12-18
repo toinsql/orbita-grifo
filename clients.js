@@ -44,7 +44,15 @@ export function parseInvite(raw) {
       !/^[-a-z0-9]{1,50}$/.test(room || "")
     )
       return null;
-    return "/?grupo=" + id + "&sala=" + room;
+    return (
+      "/?grupo=" +
+      id +
+      "&sala=" +
+      room +
+      (url.searchParams.has("convite")
+        ? "&convite=" + encodeURIComponent(url.searchParams.get("convite"))
+        : "")
+    );
   } catch {
     return null;
   }

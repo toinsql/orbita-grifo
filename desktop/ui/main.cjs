@@ -14,7 +14,7 @@ const port = process.env.ORBITA_PORT;
 const token = process.env.ORBITA_SESSION;
 delete process.env.ORBITA_SESSION;
 if (!/^\d{1,5}$/.test(port) || !/^[0-9a-f]{32}$/.test(token)) {
-  dialog.showErrorBox("Órbita", "Abra o aplicativo Órbita na pasta principal.");
+  dialog.showErrorBox("Concord Sky", "Abra o aplicativo Concord Sky na pasta principal.");
   app.exit();
 }
 const origin = "http://127.0.0.1:" + port;
@@ -26,7 +26,7 @@ const local = (url) => {
   }
 };
 const icon = path.join(__dirname, "icon.png");
-app.setName("Órbita");
+app.setName("Concord Sky");
 app.setAppUserModelId("com.orbita.desktop");
 let win, pending;
 if (!app.requestSingleInstanceLock()) {
@@ -109,7 +109,7 @@ function setup() {
     );
     if (!names.length) return cb(false);
     const approved = dialog.showMessageBoxSync(win, {
-      title: "Órbita",
+      title: "Concord Sky",
       message: "Permitir acesso a " + names.join(" e ") + "?",
       detail: "Você pode desligar o dispositivo nos controles da chamada.",
       buttons: ["Permitir", "Cancelar"],
@@ -175,7 +175,7 @@ function setup() {
   Menu.setApplicationMenu(null);
   nativeTheme.themeSource = "dark";
   win = new BrowserWindow({
-    title: "Órbita",
+    title: "Concord Sky",
     width: 1360,
     height: 858,
     minWidth: 780,
@@ -211,7 +211,7 @@ function setup() {
   });
   win.loadURL(origin + "/").catch((e) => {
     dialog.showErrorBox(
-      "Órbita",
+      "Concord Sky",
       "Não foi possível abrir o aplicativo. " + e.message,
     );
     app.quit();

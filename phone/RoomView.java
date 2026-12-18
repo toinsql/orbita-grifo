@@ -112,28 +112,14 @@ final class RoomView extends View {
       if (type.isEmpty()) tv.setEmpty();
       else tv.set(w * .08f, 0, w * .92f, h * .28f);
       if (hotel) {
+        c.drawBitmap(a.asset("skyloft"),null,new RectF(ox,oy,w-ox,h-oy),pen);
         JSONObject furniture = a.room.optJSONObject("furniture");
         for (int x = 0; x < 10; x++)
           for (int y = 0; y < 10; y++) {
-            float xx = w * (.5f + (x - y) * .047f), yy = h * (.32f + (x + y) * .033f);
-            Path tile = new Path();
-            tile.moveTo(xx, yy - h * .032f);
-            tile.lineTo(xx + w * .046f, yy);
-            tile.lineTo(xx, yy + h * .032f);
-            tile.lineTo(xx - w * .046f, yy);
-            tile.close();
-            pen.setColor((x + y) % 2 == 0 ? 0xff695083 : 0xff785f94);
-            c.drawPath(tile, pen);
+            float xx = ox+1536*k*(.5f + (x - y) * .0445f), yy = oy+1024*k*(.377f + (x + y) * .0298f);
             int item = furniture == null ? 0 : furniture.optInt("" + (y * 10 + x));
             if (item > 0 && item < 6)
-              label(
-                  c,
-                  new String[] {"", "🪴", "🛋️", "🪵", "📻", "🐈"}[item],
-                  xx,
-                  yy - w * .02f,
-                  w * .05f,
-                  Color.WHITE,
-                  w * .1f);
+              c.drawBitmap(a.asset("prop"+item),null,new RectF(xx-72*k,yy-142*k,xx+72*k,yy+38*k),pixel);
           }
       }
     }
@@ -192,10 +178,10 @@ final class RoomView extends View {
         JSONObject pos = p.optJSONObject("pos");
         if (pos == null) continue;
         int u = pos.optInt("x"), v = pos.optInt("y");
-        dir = pos.optInt("dir", 4);
-        x = w * (.5f + (u - v) * .047f);
-        y = h * (.32f + (u + v) * .033f);
-        dx = w * .052f;
+        dir = pos.optInt("dir", 3);
+        x = ox+1536*k*(.5f + (u - v) * .0445f);
+        y = oy+1024*k*(.377f + (u + v) * .0298f);
+        dx = 74*k;
         dy = dx * .7f;
       } else {
         if (p == null) continue;
@@ -231,13 +217,13 @@ final class RoomView extends View {
       if (photo != null)
         pic(c, photo, new RectF(x - dx * .7f, y - 1.4f * dx, x + dx * .7f, y), true);
       else {
-        int l = (p.optInt("avatar") * 8 + dir) * 32,
-            t = (p.optInt("hat") * 6 + p.optInt("shirt")) * 42;
+        int l = (p.optInt("avatar") * 8 + dir) * 48,
+            t = (p.optInt("hat") * 6 + p.optInt("shirt")) * 80;
         c.drawBitmap(
-            a.asset("cats"),
-            new Rect(l, t, l + 32, t + (painted ? 23 : 42)),
+            a.asset("people"),
+            new Rect(l, t, l + 48, t + (painted ? 38 : 80)),
             new RectF(
-                x - dx * .85f, y - dx * (painted ? 1.19f : 2.1f), x + dx * .85f, y + dx * .06f),
+                x - dx * .85f, y - dx * (painted ? 1.29f : 2.58f), x + dx * .85f, y + dx * (painted?.06f:.25f)),
             pixel);
       }
       boolean self = id.equals(a.myId());
@@ -263,7 +249,8 @@ final class RoomView extends View {
       performClick();
       if (full || tv.contains(ev.getX(), ev.getY())) a.screenTap();
       else if (hotel && a.ready()) {
-        float u = (ev.getX() / w - .5f) / .047f, v = (ev.getY() / h - .32f) / .033f;
+        float k=Math.min(w/1536f,h/1024f);
+        float u=(ev.getX()-w*.5f)/(1536*k*.0445f),v=((ev.getY()-h*.5f)/(1024*k)+.123f)/.0298f;
         a.link.emit(
             "step", RoomLink.obj("x", Math.round((u + v) / 2), "y", Math.round((v - u) / 2)));
       } else for (int i = 0; i < 18; i++) if (chairs[i].contains(ev.getX(), ev.getY())) a.seat(i);

@@ -147,7 +147,7 @@ public class Main extends Activity implements RoomLink.Listener {
     top = line(false);
     add(root, top, -1, 54, 0, 0);
     add(top, icon("Menu", "Salas", this::menu), 42, 42, 0, 2);
-    title = txt("Órbita", 19, Color.WHITE);
+    title = txt("Concord Sky", 19, Color.WHITE);
     title.setTypeface(Typeface.DEFAULT_BOLD);
     title.setSingleLine();
     title.setEllipsize(TextUtils.TruncateAt.END);
@@ -262,12 +262,13 @@ public class Main extends Activity implements RoomLink.Listener {
           if (link != client || destroyed || client.done) return;
           switch (key) {
             case "connected":
+              if(!prefs.contains("identity")) prefs.edit().putString("identity",java.util.UUID.randomUUID().toString()).apply();
               failures = 0;
               client.emit(
                   "init",
                   group,
                   obj(
-                      "name",
+                      "identity",prefs.getString("identity",""),"name",
                       name,
                       "avatar",
                       avatar,
@@ -278,6 +279,21 @@ public class Main extends Activity implements RoomLink.Listener {
                       "photo",
                       prefs.getString("photo", "")));
               break;
+            case "community": community=a.optJSONObject(1);break;
+            case "opened":openThread(a.optString(1));break;
+            case "thread:changed":if(conversation.equals(a.optString(1)))client.emit("thread:read",conversation);break;
+            case "thread:history":{
+              if(threadDialog==null||!conversation.equals(a.optString(1)))break;
+              JSONArray rows=a.optJSONArray(2);
+              StringBuilder text=new StringBuilder();
+              for(int j=0;j<rows.length();j++){
+                JSONObject m=rows.optJSONObject(j);
+                text.append(m.optString("name")).append("   ").append(m.optString("body")).append(m.has("file")?" [anexo]":"").append("\n\n");
+              }
+              history.setText(text);
+              ScrollView sc=(ScrollView)history.getParent();sc.post(()->sc.fullScroll(View.FOCUS_DOWN));
+              break;
+            }
             case "rooms":
               rooms = a.optJSONArray(1);
               if (room == null && !left && want != null) {
@@ -285,7 +301,7 @@ public class Main extends Activity implements RoomLink.Listener {
                 for (int i = 0; i < rooms.length(); i++)
                   if (want.equals(rooms.optJSONObject(i).optString("id"))) r = want;
                 want = null;
-                client.emit("join", r);
+                client.emit("join", r,inviteCode);inviteCode=null;
               }
               break;
             case "position":
@@ -738,16 +754,68 @@ public class Main extends Activity implements RoomLink.Listener {
         .show();
   }
 
+  JSONObject community;
+  String conversation="",inviteCode;
+  AlertDialog threadDialog;
+  TextView history;
+  void channels(){
+    if(community==null||link==null)return;
+    JSONArray threads=community.optJSONArray("threads"),members=community.optJSONArray("members");
+    List<String> names=new ArrayList<>(), destinations=new ArrayList<>();
+    for(int i=0;i<threads.length();i++){
+      JSONObject t=threads.optJSONObject(i);
+      JSONArray peers=t.optJSONArray("members");
+      String label=t.optString("name");
+      if(peers!=null&&label.isEmpty()) for(int j=0;j<members.length();j++){
+        JSONObject person=members.optJSONObject(j);
+        if(!person.optString("uid").equals(community.optString("me"))&&peers.toString().contains(person.optString("uid")))label=person.optString("name");
+      }
+      names.add((peers==null?"# ":"DM · ")+label);
+      destinations.add(t.optString("id"));
+    }
+    int count=names.size();
+    for(int i=0;i<members.length();i++){
+      JSONObject person=members.optJSONObject(i);
+      if(person.optString("uid").equals(community.optString("me")))continue;
+      names.add("Conversar com "+person.optString("name"));destinations.add(person.optString("uid"));
+    }
+    choose(community.optString("name"),names,i->{
+      if(link==null)return;
+      if(i<count)openThread(destinations.get(i));
+      else link.emit("community:action",obj("type","dm","ids",new JSONArray().put(destinations.get(i))));
+    });
+  }
+  void openThread(String id){
+    if(link==null)return;
+    if(threadDialog!=null)threadDialog.dismiss();
+    conversation=id;
+    LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
+    ScrollView sc=new ScrollView(this);
+    history=txt("",15,Color.WHITE);history.setPadding(dp(14),dp(10),dp(14),dp(10));
+    sc.addView(history);column.addView(sc,new LinearLayout.LayoutParams(-1,dp(210)));
+    EditText entry=field("Mensagem",1600);column.addView(entry);
+    threadDialog=new AlertDialog.Builder(this).setTitle("Conversa").setView(column)
+      .setPositiveButton("Enviar",null).setNegativeButton("Fechar",null).create();
+    AlertDialog dialog=threadDialog;
+    dialog.setOnDismissListener(d->{if(threadDialog==dialog){conversation="";threadDialog=null;}});
+    dialog.show();
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+      if(link!=null&&entry.length()>0){
+        link.emit("thread:write",obj("op","send","id",id,"text",entry.getText().toString()));entry.setText("");
+      }
+    });
+    link.emit("thread:read",id);
+  }
   void menu() {
     ArrayList<String> items = new ArrayList<>(), ids = new ArrayList<>();
     for (int i = 0; i < rooms.length(); i++) {
       JSONObject r = rooms.optJSONObject(i);
       ids.add(r.optString("id"));
-      items.add(r.optString("name") + "   ·   " + r.optInt("count") + "/8");
+      items.add(r.optString("name") + "   ·   " + r.optInt("count") + "/"+r.optInt("capacity",18));
     }
     items.add("+ Criar sala");
     items.add("Editar sala atual");
-    items.add("Entrar por convite");
+    items.add("Entrar por convite");items.add("Canais e mensagens diretas");
     choose(
         "Salas",
         items,
@@ -766,6 +834,7 @@ public class Main extends Activity implements RoomLink.Listener {
               link.emit("join", next);
             }
           } else if (i == ids.size() + 2) invite();
+          else if(i==ids.size()+3) channels();
           else if (ready()) {
             boolean edit = i > ids.size();
             String old = room.optString("id");
@@ -879,14 +948,14 @@ public class Main extends Activity implements RoomLink.Listener {
         "Meu perfil • " + name,
         Arrays.asList(
             "Alterar meu nome",
-            "Cor do avatar",
+            "Personagem",
             "Supressão de ruído • " + (noise ? "ligada" : "desligada"),
             muted ? "Ouvir participantes" : "Silenciar participantes",
             front ? "Usar câmera traseira" : "Usar câmera frontal",
             "Sobre a conexão",
             "Foto da galeria",
             "Remover foto",
-            "Modo da sala",
+            "Trocar de sala",
             "Cenário",
             "Janela flutuante",
             "Reagir",
@@ -907,7 +976,7 @@ public class Main extends Activity implements RoomLink.Listener {
           if (i == 1)
             choose(
                 "Avatar",
-                Arrays.asList("Lilás", "Laranja", "Verde", "Rosa", "Azul", "Amarelo"),
+                Arrays.asList("Alex", "Davi", "Lia", "Bia", "Kai", "Mel"),
                 x -> {
                   avatar = x;
                   profile();
@@ -941,7 +1010,7 @@ public class Main extends Activity implements RoomLink.Listener {
           if (i == 14)
             choose(
                 "Acessório",
-                Arrays.asList("Nenhum", "Gorro", "Fone", "Coroa"),
+                Arrays.asList("Nenhum", "Boné", "Fone", "Óculos"),
                 v -> {
                   prefs.edit().putInt("hat", v).apply();
                   profile();
@@ -954,17 +1023,10 @@ public class Main extends Activity implements RoomLink.Listener {
           }
           if (i == 8 && ready())
             choose(
-                "Modo da sala",
+                "Trocar de sala",
                 Arrays.asList("Call", "Cenário", "Hotel"),
                 v -> {
-                  if (ready())
-                    link.emit(
-                        "ambience",
-                        obj(
-                            "mode",
-                            new String[] {"normal", "scene", "hotel"}[v],
-                            "scene",
-                            room.optInt("scene", 1)));
+                  if (ready()) link.emit("join",new String[]{"chill","cine","games"}[v]);
                 });
           if (i == 9 && ready())
             choose(
@@ -1047,7 +1109,7 @@ public class Main extends Activity implements RoomLink.Listener {
             "Copiar link",
             (d, w) -> {
               getSystemService(android.content.ClipboardManager.class)
-                  .setPrimaryClip(ClipData.newPlainText("Órbita", url));
+                  .setPrimaryClip(ClipData.newPlainText("Concord Sky", url));
               note("Convite copiado");
             })
         .setNeutralButton(
@@ -1073,7 +1135,7 @@ public class Main extends Activity implements RoomLink.Listener {
           if (!"https".equals(u.getScheme())
               || !RoomLink.HOST.equals(u.getAuthority())
               || !"/".equals(u.getPath())) {
-            note("Use um convite do Órbita no Render.");
+            note("Use um convite do Concord Sky no Render.");
             return;
           }
           String g = u.getQueryParameter("grupo"), r = u.getQueryParameter("sala");
@@ -1088,13 +1150,14 @@ public class Main extends Activity implements RoomLink.Listener {
           reset();
           rooms = new JSONArray();
           group = g;
-          want = r;
+          want = r;inviteCode=u.getQueryParameter("convite");
           left = false;
           connect();
         });
   }
 
   void reset() {
+    if(threadDialog!=null)threadDialog.dismiss();community=null;
     stopCam();
     stopMic();
     sound.close();
@@ -1110,7 +1173,7 @@ public class Main extends Activity implements RoomLink.Listener {
     full(false);
     showChat(false);
     draft.setText("");
-    title.setText("Órbita");
+    title.setText("Concord Sky");
     tip.setText("Assistir juntos  ▾");
     controls();
   }

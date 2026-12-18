@@ -1,12 +1,20 @@
 import React, { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
-const whatsapp = import.meta.env.VITE_WHATSAPP === "true";
-const db = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY,
-  { auth: { flowType: "pkce" } },
-);
+import cloud from "./cloud.json";
+const db = createClient(cloud.url, cloud.publishableKey, {
+  auth: { flowType: "pkce" },
+});
 export default function Social({ group, save, go }) {
+  const [providers, Z] = useState({}),
+    whatsapp = providers.phone && import.meta.env.VITE_WHATSAPP === "true";
+  useEffect(() => {
+    fetch(cloud.url + "/auth/v1/settings", {
+      headers: { apikey: cloud.publishableKey },
+    })
+      .then((r) => r.json())
+      .then((v) => Z(v.external || {}))
+      .catch(() => {});
+  }, []);
   const [user, U] = useState(),
     [email, E] = useState(""),
     [pass, P] = useState(""),
@@ -111,28 +119,34 @@ export default function Social({ group, save, go }) {
           <button
             onClick={() =>
               complete(
-                db.auth.signUp({ email, password: pass }),
+                db.auth.signUp({
+                  email,
+                  password: pass,
+                  options: { emailRedirectTo: home },
+                }),
                 "Confira o e-mail de confirmação.",
               )
             }
           >
             Criar conta
           </button>
-          {["google", "github"].map((provider) => (
-            <button
-              key={provider}
-              onClick={() =>
-                complete(
-                  db.auth.signInWithOAuth({
-                    provider,
-                    options: { redirectTo: home },
-                  }),
-                )
-              }
-            >
-              Entrar com {provider === "google" ? "Google" : "GitHub"}
-            </button>
-          ))}
+          {["google", "github"]
+            .filter((v) => providers[v])
+            .map((provider) => (
+              <button
+                key={provider}
+                onClick={() =>
+                  complete(
+                    db.auth.signInWithOAuth({
+                      provider,
+                      options: { redirectTo: home },
+                    }),
+                  )
+                }
+              >
+                Entrar com {provider === "google" ? "Google" : "GitHub"}
+              </button>
+            ))}
           {whatsapp && (
             <>
               <input
@@ -210,14 +224,12 @@ export default function Social({ group, save, go }) {
               <button
                 onClick={() =>
                   complete(
-                    db
-                      .from("bookmarks")
-                      .insert({
-                        name:
-                          JSON.parse(localStorage.groups || "{}")[group] ||
-                          "Meu grupo",
-                        code: group,
-                      }),
+                    db.from("bookmarks").insert({
+                      name:
+                        JSON.parse(localStorage.groups || "{}")[group] ||
+                        "Meu grupo",
+                      code: group,
+                    }),
                     "Grupo salvo na conta",
                   )
                 }

@@ -80,7 +80,7 @@ impl Link {
                                 out.send(json!(["id", me]))?;
                                 ws.send(Message::text(format!(
                                     "42{}",
-                                    json!(["init",group,{"name":name,"avatar":2}])
+                                    json!(["init",group,{"name":name,"avatar":2,"identity":identity()}])
                                 )))?;
                                 ws.send(Message::text(format!("42{}", json!(["join", room]))))?;
                             } else if let Some(data) = s.strip_prefix("451-") {
@@ -166,4 +166,16 @@ impl Link {
             frame,
         }
     }
+}
+
+fn identity() -> String {
+    let path = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("ConcordSkyLite.id");
+    if let Ok(s) = std::fs::read_to_string(&path) {
+        if s.len()==48 && s.bytes().all(|c| c.is_ascii_hexdigit()) {return s}
+    }
+    let mut bytes=[0u8;24];
+    if getrandom::getrandom(&mut bytes).is_err() {return String::new()}
+    let s:String=bytes.iter().map(|b|format!("{b:02x}")).collect();
+    let _=std::fs::write(path,&s);
+    s
 }

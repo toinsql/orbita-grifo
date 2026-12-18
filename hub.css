@@ -1,0 +1,498 @@
+.app .voice-hidden {
+  display: none;
+}
+.hub-shell,
+.hub-body,
+.tabs,
+.directory > div,
+.post,
+.composer > div,
+.thread-tools,
+.find,
+.post-actions,
+.votes,
+.flags,
+.voice-dock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hub-shell {
+  align-items: stretch;
+  gap: 0;
+  flex-shrink: 0;
+}
+.hub-shell svg,
+.hub-content svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.hub-shell b,
+.hub-content header b,
+.directory-person b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.rail {
+  width: 68px;
+  background: #101015;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 12px 0;
+  gap: 10px;
+  overflow: auto;
+}
+.rail button {
+  background: #25252f;
+  width: 46px;
+  height: 46px;
+  border-radius: 46%;
+  position: relative;
+  flex: none;
+  font-weight: 800;
+  color: #ddddef;
+  transition: 0.18s;
+}
+.rail button.current,
+.rail button:hover {
+  background: var(--tint, #8059d7);
+  border-radius: 15px;
+  color: white;
+}
+.rail .current:before {
+  content: "";
+  position: absolute;
+  left: -11px;
+  background: white;
+  width: 4px;
+  border-radius: 4px;
+  height: 28px;
+}
+.rail img {
+  width: 46px;
+}
+.rail hr {
+  width: 32px;
+  border: 1px solid #ffffff15;
+  margin: 0;
+}
+.hub-shell .space-nav {
+  display: flex;
+  position: static;
+  width: 225px;
+  border-radius: 14px 0 0;
+  background: #191920;
+  z-index: auto;
+}
+.group-title,
+.hub-content header {
+  min-height: 56px;
+  padding: 0 16px;
+  justify-content: space-between;
+  border-bottom: 1px solid #ffffff10;
+  border-radius: 0;
+  height: 56px;
+  font-weight: 800;
+}
+.space-nav nav {
+  gap: 2px;
+  padding: 9px;
+}
+.space-nav nav button {
+  min-height: 34px;
+  padding: 7px 9px;
+  gap: 9px;
+  border-radius: 7px;
+}
+.space-nav .section {
+  padding: 14px 4px 4px;
+  gap: 4px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.space-nav .section svg {
+  width: 14px;
+}
+.space-nav .section button {
+  padding: 0 4px;
+  min-height: 20px;
+}
+.space-nav .channel b,
+.space-nav .person b,
+.directory-person b {
+  font-weight: 600;
+  flex: 1;
+}
+.space-nav .selected,
+.hub-content .selected {
+  background: #383748;
+  color: white;
+}
+.has-new {
+  color: white;
+}
+.channel em,
+.rail i {
+  background: #ec4e69;
+  color: white;
+  border-radius: 18px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+.rail i {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  height: 12px;
+}
+.space-nav .account,
+.voice-dock {
+  border-top: 1px solid #ffffff0c;
+  padding: 8px;
+  gap: 1px;
+  background: #14141b;
+}
+.space-nav .avatar,
+.post img.avatar {
+  overflow: hidden;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.space-nav small {
+  display: block;
+  color: #9c9bab;
+  font-size: 11px;
+  font-weight: 500;
+}
+.space-nav .account button:first-child,
+.voice-dock button:first-child {
+  gap: 8px;
+  flex: 1;
+  justify-content: flex-start;
+}
+.voice-dock button:first-child {
+  color: #59d8a8;
+}
+.hub-content {
+  background: #202029;
+}
+.hub-content header b {
+  flex: 1;
+}
+.hub-content header button:first-child,
+.mobile-dock {
+  display: none;
+}
+.hub-body {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  position: relative;
+}
+.thread {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.thread-tools {
+  justify-content: flex-end;
+  padding: 8px 16px;
+}
+.find {
+  background: #13131a;
+  border-radius: 7px;
+  color: #adabba;
+  padding: 5px 10px;
+}
+.find input,
+.composer input {
+  outline: none;
+  flex: 1;
+  min-width: 0;
+}
+.scrollback,
+.directory,
+.member-list {
+  overflow: auto;
+  flex: 1;
+}
+.scrollback {
+  padding: 16px;
+  overflow-anchor: none;
+}
+.begin {
+  margin: 15px 5px 25px;
+  color: #c3c2d4;
+  border-bottom: 1px solid #ffffff17;
+  padding-bottom: 20px;
+}
+.begin svg,
+.friend-empty svg {
+  width: 58px;
+  height: 58px;
+  padding: 13px;
+  background: #363543;
+  border-radius: 50%;
+}
+.begin h2 {
+  color: white;
+  margin: 6px 0;
+}
+.member-list {
+  flex: 0 0 205px;
+  background: #191920;
+  padding: 19px 10px;
+}
+.hub-avatar {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 800;
+  position: relative;
+  color: white;
+  flex: none;
+}
+.hub-avatar i {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  border: 3px solid #1d1d26;
+  background: #43cf92;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.hub-avatar i[data-state="Offline"] {
+  background: #878797;
+}
+.hub-avatar i[data-state="Ausente"] {
+  background: #ffb349;
+}
+.hub-avatar i[data-state="Ocupado"] {
+  background: #ef475e;
+}
+.directory {
+  padding: 18px;
+}
+.directory > div {
+  margin: 8px 0;
+  padding: 6px 0;
+  flex-wrap: wrap;
+}
+.directory-person {
+  gap: 10px;
+  flex: 1;
+  width: 100%;
+  justify-content: start;
+  padding: 6px;
+}
+.directory h3,
+.member-list h3 {
+  color: #aaa8bc;
+  font-size: 12px;
+  text-transform: uppercase;
+  padding-left: 10px;
+}
+.directory .friend-empty {
+  flex-direction: column;
+  margin-top: 10vh;
+  text-align: center;
+  color: #b0aec4;
+}
+.post {
+  align-items: flex-start;
+  position: relative;
+  padding: 10px 4px;
+  gap: 10px;
+}
+.post > button {
+  padding: 0;
+}
+.post > div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.post time,
+.post small,
+.composer small {
+  font-size: 11px;
+  color: #acaabd;
+}
+.post small,
+.composer small {
+  display: block;
+  min-height: 17px;
+}
+.body-text {
+  white-space: pre-wrap;
+  color: #e5e4ee;
+  line-height: 1.6;
+}
+.post img {
+  max-width: min(100%, 380px);
+  max-height: 280px;
+  border-radius: 10px;
+}
+.post:hover {
+  background: #ffffff05;
+}
+.post-actions {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: -16px;
+  background: #15151d;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px #0003;
+}
+.post:hover .post-actions,
+.post:focus-within .post-actions {
+  display: flex;
+}
+.votes {
+  flex-wrap: wrap;
+}
+.votes button,
+.ballot {
+  background-color: #ffffff0b;
+  padding: 5px;
+  margin-top: 4px;
+}
+.composer {
+  padding: 6px 16px;
+}
+.composer > div {
+  background: #333340;
+  border-radius: 10px;
+  padding: 7px;
+}
+.composer input {
+  padding: 7px;
+}
+.flags {
+  justify-content: space-between;
+}
+.modal .flags input {
+  width: auto;
+  margin: 6px;
+  height: auto;
+}
+.profile-card {
+  padding: 20px;
+  border-radius: 10px;
+}
+.hint {
+  padding: 10px;
+}
+.hub-modal {
+  z-index: 80;
+}
+@media (max-width: 880px) {
+  .hub-shell {
+    display: none;
+  }
+  .hub-shell.visible {
+    position: fixed;
+    display: flex;
+    inset: 0 auto 0 0;
+    max-width: 100%;
+    z-index: 24;
+  }
+  .hub-content header button:first-child,
+  .mobile-dock {
+    display: flex;
+  }
+  .hub-content header .return-call {
+    display: none;
+  }
+  .mobile-dock {
+    color: #7cd8b5;
+    padding: 12px;
+  }
+  .member-list {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 200px;
+  }
+  .scrollback {
+    padding: 9px;
+  }
+  .composer {
+    padding: 4px;
+  }
+  .post-actions {
+    position: static;
+    display: flex;
+    background: transparent;
+    box-shadow: none;
+    color: #abaabf;
+  }
+  .post-actions svg {
+    width: 15px;
+  }
+  .post-actions button {
+    padding: 5px;
+  }
+  .tabs button {
+    padding: 6px;
+  }
+}
+.direct {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at top, #31245a, #101015 75%);
+  height: 100dvh;
+  overflow: auto;
+  padding: 16px;
+}
+.direct > section {
+  border: 1px solid #ffffff16;
+  width: min(580px, 92vw);
+  background: #1a1923;
+  border-radius: 22px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.direct p,
+.direct h1,
+.direct h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.direct textarea,
+.direct form input {
+  color: white;
+  background: #101015;
+  border: 0;
+  border-radius: 9px;
+  width: 100%;
+  padding: 10px;
+}
+.direct video {
+  max-width: 100%;
+  max-height: 45vh;
+}
+.direct audio {
+  width: 100%;
+}
+.direct button {
+  padding: 12px;
+  gap: 8px;
+  background-color: #343145;
+}
+.direct button.primary {
+  background: #8256e6;
+}
+.direct button.selected {
+  background: #367960;
+}

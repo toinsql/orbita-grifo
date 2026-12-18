@@ -90,7 +90,7 @@ try {
   );
   console.log("mock player synchronization ok");
   await a.getByTitle("Criar sala").click();
-  await a.locator(".modal input").fill("Amigos");
+  await a.locator(".modal input").first().fill("Amigos");
   await a.locator(".themes button").nth(1).click();
   await a.locator(".primary").click();
   await a.waitForSelector(".scene.theme1");

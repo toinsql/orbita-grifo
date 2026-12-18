@@ -139,7 +139,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     .strip_prefix(PREFIX)
                     .and_then(|x| x.split_once("&sala="))
                 else {
-                    ui.set_status("Cole o convite completo do Órbita".into());
+                    ui.set_status("Cole o convite completo do Concord Sky".into());
                     return;
                 };
                 if group.len() < 8

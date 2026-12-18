@@ -14,7 +14,8 @@ fn main() {
     }
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../dist");
     println!("cargo:rerun-if-changed=../dist");
-    let mut files = vec![root.join("index.html"),root.join("planet.svg"),root.join("cinema.png"),root.join("rooms.png")];
+    let mut files = vec![root.join("index.html"),root.join("planet.svg"),root.join("cinema.png"),root.join("rooms.png"),root.join("skyloft.png"),root.join("people0.png"),root.join("people1.png"),root.join("people-1.png")];
+    for i in 1..=5 { files.push(root.join(format!("prop{i}.png"))); }
     files.extend(
         fs::read_dir(root.join("assets"))
             .expect("Execute npm run build primeiro")

@@ -1,0 +1,78 @@
+const { url, publishableKey } = require("./cloud.json");
+const {
+  createHash,
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+} = require("node:crypto");
+const key = process.env.ORBITA_STORE;
+const queues = new Map();
+const hash = (x) => createHash("sha256").update(x).digest("hex");
+const api = url + "/rest/v1/orbita_spaces";
+const headers = {
+  apikey: publishableKey,
+  "x-orbita-store": key,
+  "Content-Type": "application/json",
+  Prefer: "resolution=merge-duplicates,return=minimal",
+};
+function seal(id, value) {
+  const iv = randomBytes(12),
+    c = createCipheriv("aes-256-gcm", Buffer.from(key, "hex"), iv);
+  c.setAAD(Buffer.from(id));
+  const data = Buffer.concat([c.update(JSON.stringify(value)), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), data]).toString("base64");
+}
+function open(id, payload) {
+  const b = Buffer.from(payload, "base64"),
+    d = createDecipheriv(
+      "aes-256-gcm",
+      Buffer.from(key, "hex"),
+      b.subarray(0, 12),
+    );
+  d.setAAD(Buffer.from(id));
+  d.setAuthTag(b.subarray(12, 28));
+  return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]));
+}
+async function load(group) {
+  if (!key) return;
+  const id = hash(group),
+    res = await fetch(api + "?select=payload&id=eq." + id, {
+      headers,
+      signal: AbortSignal.timeout(7000),
+    });
+  if (!res.ok) throw Error("Falha na leitura " + res.status);
+  const [row] = await res.json();
+  if (row) return open(id, row.payload);
+}
+function save(group, snapshot) {
+  if (!key) return;
+  if (!queues.has(group)) queues.set(group, {});
+  const q = queues.get(group);
+  q.snapshot = snapshot;
+  async function write() {
+    const id = hash(group),
+      next = q.snapshot;
+    q.snapshot = null;
+    try {
+      const res = await fetch(api, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          id,
+          updated_at: new Date().toISOString(),
+          payload: seal(id, next()),
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) throw Error("Falha ao gravar " + res.status);
+      q.attempt = 0;
+    } catch (e) {
+      console.warn("Falha ao salvar grupo", e.name);
+      if ((q.attempt = (q.attempt || 0) + 1) <= 3) q.snapshot ??= next;
+    }
+    if (q.snapshot) q.timer = setTimeout(write, q.attempt ? 5000 : 1500);
+    else queues.delete(group);
+  }
+  q.timer ??= setTimeout(write, 1200);
+}
+module.exports = { load, save };
