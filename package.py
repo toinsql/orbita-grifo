@@ -21,6 +21,7 @@ for platform,checksum in [('win32','995589212d0daceb6e37e828dcc565765c343aba9bf2
         if platform=='win32':
             (runtime/'electron.exe').rename(runtime/'OrbitaUI.exe')
             shutil.copy('Orbita.exe',app)
+            shutil.copy("loopback.exe",runtime)
             shutil.make_archive(str(out/'Orbita-Windows'),'zip',str(root),'Orbita')
         else:
             (runtime/'electron').rename(runtime/'orbita-ui')

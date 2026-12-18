@@ -6,6 +6,19 @@ if (process.isMainFrame) {
       ipcRenderer.on("capture:list", show);
       return () => ipcRenderer.removeListener("capture:list", show);
     },
+    start: () => ipcRenderer.send("share:start"),
+    end: () => ipcRenderer.send("share:end"),
+    ink: (v) => ipcRenderer.send("share:ink", v),
+    pcm: (onData, onFault) => {
+      const data = (_, id, d) => onData(id, d),
+        fault = (_, name) => onFault(name);
+      ipcRenderer.on("share:pcm", data);
+      ipcRenderer.on("share:fault", fault);
+      return () => {
+        ipcRenderer.removeListener("share:pcm", data);
+        ipcRenderer.removeListener("share:fault", fault);
+      };
+    },
     select: (id, sound) => ipcRenderer.send("capture:select", id, sound),
   });
 }

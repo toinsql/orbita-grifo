@@ -1,3 +1,4 @@
+const share = require("./share.cjs");
 const {
   app,
   BrowserWindow,
@@ -50,13 +51,14 @@ function cancel(cb) {
 }
 function finish(id, withAudio) {
   if (!pending) return;
-  const { sources, cb, timer, canAudio } = pending;
+  const { sources, cb, timer, canAudio, apps } = pending;
   clearTimeout(timer);
   pending = null;
   const video = sources.find((x) => x.id === id);
   if (!video) return cancel(cb);
   const settings = { video };
-  if (video && withAudio && canAudio && id.startsWith("screen:"))
+  if (video) share.prepare(video, apps, withAudio);
+  if (video && withAudio === true && canAudio && id.startsWith("screen:"))
     settings.audio = "loopback";
   try {
     cb(settings);
@@ -143,6 +145,7 @@ function setup() {
         thumbnail: s.thumbnail.isEmpty() ? null : s.thumbnail.toDataURL(),
       }));
       pending = {
+        apps: canAudio ? share.apps() : [],
         sources,
         cb,
         canAudio,
@@ -151,7 +154,11 @@ function setup() {
           win?.webContents.send("capture:list", null);
         }, 90000),
       };
-      win.webContents.send("capture:list", { previews, canAudio });
+      win.webContents.send("capture:list", {
+        previews,
+        canAudio,
+        apps: pending.apps,
+      });
     } catch (e) {
       console.error(e.message);
       if (pending?.cb === cb) finish();
@@ -163,7 +170,7 @@ function setup() {
       e.senderFrame === win?.webContents.mainFrame &&
       local(e.senderFrame.url)
     )
-      finish(id, sound === true);
+      finish(id, sound);
   });
   Menu.setApplicationMenu(null);
   nativeTheme.themeSource = "dark";
@@ -185,6 +192,7 @@ function setup() {
       preload: path.join(__dirname, "preload.cjs"),
     },
   });
+  share.setup(win, local);
   const wc = win.webContents;
   wc.setWindowOpenHandler(() => ({ action: "deny" }));
   for (const event of ["will-navigate", "will-redirect"])

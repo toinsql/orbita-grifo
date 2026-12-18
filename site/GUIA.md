@@ -1,9 +1,27 @@
-# Órbita para PC e Android
+# Órbita 3.0 • Beta
+
+## Escolher a versão
+
+O **Windows completo** oferece cinema, Hotel, compartilhamento WebRTC e o seletor de áudio por aplicativo. Usa Electron com inicializador Rust. A edição **Lite** é independente, usa Rust e Slint e oferece chamada de voz, convite, mensagem de sala, tela ou janela, áudio de um aplicativo e visualização flutuante. Na Lite, a mídia é retransmitida pelo servidor em qualidade reduzida, sem Hotel ou câmera. Com a sala no cenário Cinema, use o botão Cinema para ver as 18 poltronas. Não há medições de RAM no Windows ainda.
+
+No **Android 10+**, guarde seu convite e instale o APK 3.0 sobre o Órbita anterior. Entre na sala pela corrente. A engrenagem dá acesso ao modo de sala, cenário, foto, cores, moletom e acessórios. Toque em um participante para controlar volumes ou mandar mensagem. Para assistir em janela pequena, use a opção na engrenagem com uma transmissão ativa. O Android mostra a planta do Hotel com toque para andar. Decore na versão completa ou na web.
+
+## Cinema e Hotel
+
+O cinema tem 18 poltronas, cada uma com sua posição na imagem. Os outros nove ambientes têm oito lugares. A capacidade de voz e vídeo simultâneos depende da rede e dos aparelhos. Use **Call** para a grade simples. No **Hotel**, use WASD ou clique nos pisos. Q, E, Z e C permitem andar na diagonal. Escolha um objeto na lista para decorar e volte a **Andar** para se mover. Use o botão de carinha para tocar efeitos, dançar, sortear ou desafiar alguém para pedra, papel e tesoura.
+
+Na web e no desktop completo, o balão ao lado da carinha abre mensagens privadas temporárias entre convidados da mesma sala. Somente as duas conexões recebem a mensagem, mas o servidor pode lê-la. Nomes e fotos de convidados não identificam pessoas verificadas. As salas e a decoração são temporárias. Meus grupos salva atalhos no armazenamento local da página. Contas persistentes não estão habilitadas neste lançamento.
+
+## Som e tela
+
+No Windows completo, escolha uma fonte e marque em **Áudio por aplicativo** somente os programas que poderão ser ouvidos. Deixe a captura geral desligada. Cada seleção inclui subprocessos, por isso várias abas do navegador podem entrar juntas. Não selecione simultaneamente processos pai e filho. Aplicativos protegidos podem ficar sem áudio. A captura por processo requer Windows compatível com process loopback, build 20348 ou superior. Na Lite, selecione a fonte de som separadamente e use **Trocar fonte** para aplicar.
+
+Troque tela ou qualidade com o botão de setas no vídeo. O controle de volume fica em Participantes. Para permitir desenhos, o apresentador abre Participantes e autoriza uma pessoa por vez. Compartilhando um monitor inteiro no Windows completo, os traços também aparecem sobre o monitor. O botão Limpar fica no lápis. Não há acesso ao teclado ou ao mouse do apresentador.
 
 ## Entrar na mesma chamada
 
 1. No Windows 10 ou 11 de 64 bits, execute `Orbita-Setup.exe` e abra **Órbita** pelo menu Iniciar. O instalador cria um atalho na área de trabalho e pode ser removido em Aplicativos instalados. A versão portátil exige extrair o ZIP inteiro antes de abrir `Orbita.exe`. No Linux x64, extraia o pacote e execute `./Orbita` dentro da pasta. Mantenha a pasta `runtime` junto do executável. O aplicativo inclui o Electron e seu motor Chromium, com janela e perfil próprios. Nenhum navegador externo precisa ser instalado ou aberto. O executável e o instalador para Windows não possuem assinatura Authenticode.
-2. No Android 10 ou superior, instale Orbita.apk. O APK é assinado pelo projeto e distribuído fora da Play Store. A versão nativa 2.0 atualiza o Órbita 1.0. Guarde seu convite antes de atualizar e configure seu perfil novamente. Este é o aplicativo completo, separado do antigo Órbita Tela.
+2. No Android 10 ou superior, instale Orbita.apk. O APK é assinado pelo projeto e distribuído fora da Play Store. A versão 3.0 atualiza o Órbita 1.0 e 2.0. Guarde seu convite antes de atualizar e configure seu perfil novamente. Este é o aplicativo completo, separado do antigo Órbita Tela.
 3. No PC, clique em **Convidar** e copie o link. No Android, toque no ícone de corrente ou em **Entrar por convite** no menu, cole o link e confirme. Também funciona no sentido inverso. Use convites de https://orbita-grifo.onrender.com/.
 4. Ative o microfone e, se quiser, a câmera. No Android, use a engrenagem para mudar o nome. Use fones para evitar eco. A câmera desliga ao sair da tela do app. O microfone pode continuar ativo em segundo plano.
 
@@ -26,7 +44,7 @@ Opcionalmente instale uma versão confiável do FFmpeg com ddagrab e h264_nvenc 
 Toque em **Compartilhar tela** e confirme a captura pelo Android. Prefira um único aplicativo quando disponível. As imagens passam pelo servidor com resolução reduzida e sem áudio interno. Para parar, use **Parar** na notificação do Android ou encerre a transmissão no telão.
 
 
-## Chamadas no Android 2.0
+## Chamadas no Android 3.0
 
 A interface usa componentes nativos do Android. A mídia entre o celular e os demais participantes sempre passa pelo servidor, sem criptografia de ponta a ponta. O telão recebido do PC fica limitado a cerca de 960 pixels de largura e 7 fps. A supressão de ruído depende do aparelho.
 
