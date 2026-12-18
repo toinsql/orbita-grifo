@@ -16,7 +16,12 @@ export component Mini inherits Window {
  in property<image> picture;
  Image {source:root.picture;image-fit:contain;}
 }
+export struct Spot { px:float,py:float, size:float, who:string, coat:int,outfit:int }
 export component App inherits Window {
+ in property<[Spot]> audience;
+ in-out property<bool> cinema;
+ in property<bool> has-film;
+ callback seat(int);
  title:"Órbita Lite   •   Windows"; background:#111017;
  preferred-width:960px;preferred-height:700px;
  min-width:840px;min-height:640px;
@@ -83,8 +88,33 @@ export component App inherits Window {
  }}
  VerticalLayout {spacing:10px;
  Rectangle {background:#201e30;border-radius:16px;vertical-stretch:1;
- if root.watching: Image {source:root.picture;image-fit:contain;}
- if !root.watching: VerticalLayout {alignment:center;spacing:10px;
+ if root.watching && !(root.cinema && root.has-film): Image {source:root.picture;image-fit:contain;}
+ if root.joined && root.cinema && root.has-film: projection:=Rectangle {
+   width:min(parent.width,parent.height * 1.5);
+   height:self.width / 1.5;
+   x:(parent.width - self.width)/2;
+   y:(parent.height - self.height)/2;
+   Image {width:100%;height:100%;source:@image-url("../../public/cinema.png");}
+   Rectangle {
+    x:parent.width * 0.2897;y:parent.height * 0.0879;width:42%;height:25%;
+    if root.watching: Image {width:100%;height:100%;source:root.picture;image-fit:contain;}
+    if !root.watching: Text {text:"Cinema";color:#eee6ff;font-weight:700; horizontal-alignment:center;vertical-alignment:center;}
+   }
+   for spot[i] in root.audience: Rectangle {
+    width:projection.width * spot.size;
+    height:self.width;
+    x:projection.width * spot.px - self.width / 2;
+    y:projection.height * spot.py - self.width * 0.60;
+    if spot.who!="": Image {
+     source:@image-url("../../phone/assets/cats.png");source-clip-x:spot.coat * 256;source-clip-y:spot.outfit * 42;source-clip-width:32;source-clip-height:23;
+     width:84%;x:parent.width * 0.08;height:61%;image-rendering:pixelated;
+    }
+    if spot.who!="": Text {y:parent.height * 0.65;width:100%;text:spot.who;color:white;font-size:clamp(8px, parent.width * 0.22,14px);horizontal-alignment:center;overflow:elide;}
+    if spot.who=="" && seat-hit.has-hover: Text {text:"+";color:#fff;font-size:16px;horizontal-alignment:center;}
+    seat-hit:=TouchArea {clicked=>{root.seat(i);}}
+   }
+ }
+ if !root.watching && !(root.joined && root.cinema && root.has-film): VerticalLayout {alignment:center;spacing:10px;
  Image {source:@image-url("../planet.png");height:75px;image-fit:contain;}
  Text {text:root.joined?"Na chamada":"Encontre sua turma";color:white;font-size:20px;font-weight:700;horizontal-alignment:center;}
  Caption {text:"Mídia via servidor • Sem criptografia de ponta a ponta";horizontal-alignment:center;}
@@ -92,6 +122,7 @@ export component App inherits Window {
  }
  HorizontalLayout {spacing:9px;
  Action {label:root.mic?"Desligar microfone":"Ligar microfone";tint:root.mic?#196b58:#6740c9;click=>{root.action("mic");}}
+ if root.joined && root.has-film: Action {label:root.cinema?"Call":"Cinema"; click=>{root.cinema=!root.cinema;}}
  Action {label:"Flutuante";click=>{root.action("mini");}}
  Action {label:"Sair";tint:#95324c;click=>{root.action("exit");}}
  }

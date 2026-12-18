@@ -2,7 +2,7 @@
 
 ## Escolher a versão
 
-O **Windows completo** oferece cinema, Hotel, compartilhamento WebRTC e o seletor de áudio por aplicativo. Usa Electron com inicializador Rust. A edição **Lite** é independente, usa Rust e Slint e oferece chamada de voz, convite, mensagem de sala, tela ou janela, áudio de um aplicativo e visualização flutuante. Na Lite, a mídia é retransmitida pelo servidor em qualidade reduzida, sem cinema, Hotel ou câmera. Não há medições de RAM no Windows ainda.
+O **Windows completo** oferece cinema, Hotel, compartilhamento WebRTC e o seletor de áudio por aplicativo. Usa Electron com inicializador Rust. A edição **Lite** é independente, usa Rust e Slint e oferece chamada de voz, convite, mensagem de sala, tela ou janela, áudio de um aplicativo e visualização flutuante. Na Lite, a mídia é retransmitida pelo servidor em qualidade reduzida, sem Hotel ou câmera. Com a sala no cenário Cinema, use o botão Cinema para ver as 18 poltronas. Não há medições de RAM no Windows ainda.
 
 No **Android 10+**, guarde seu convite e instale o APK 3.0 sobre o Órbita anterior. Entre na sala pela corrente. A engrenagem dá acesso ao modo de sala, cenário, foto, cores, moletom e acessórios. Toque em um participante para controlar volumes ou mandar mensagem. Para assistir em janela pequena, use a opção na engrenagem com uma transmissão ativa. O Android mostra a planta do Hotel com toque para andar. Decore na versão completa ou na web.
 

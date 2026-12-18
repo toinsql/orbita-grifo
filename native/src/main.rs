@@ -1,5 +1,5 @@
 #![windows_subsystem = "windows"]
-slint::slint! {export {App, Mini} from "src/ui.slint";}
+slint::slint! {export {App, Mini, Spot} from "src/ui.slint";}
 mod audio;
 mod capture;
 mod net;
@@ -93,6 +93,10 @@ fn main() -> Result<(), slint::PlatformError> {
     app.set_outputs(model(audio::names(&outputs)));
     let state = Rc::new(RefCell::new(Session::default()));
     let s = state.clone();
+    let seating = state.clone();
+    app.on_seat(move |i| seating.borrow().send(json!(["seat", i])));
+    let maps: Value =
+        serde_json::from_str(include_str!("../../phone/assets/layout.json")).expect("layout");
     app.on_send(move |text| {
         if !text.trim().is_empty() {
             s.borrow().send(json!(["message", text.as_str()]));
@@ -282,6 +286,26 @@ fn main() -> Result<(), slint::PlatformError> {
                             continue;
                         };
                         ui.set_joined(true);
+                        let cinema = room["scene"] == 1 && room["mode"] == "scene";
+                        ui.set_has_film(cinema);
+                        if cinema {
+                            let mut spots = Vec::new();
+                            for i in 0..18usize {
+                                let user = users.values().find(|p| p["seat"] == i);
+                                let who = user.and_then(|p| p["name"].as_str()).unwrap_or("");
+                                let value =
+                                    |k: &str| user.and_then(|p| p[k].as_i64()).unwrap_or(0) as i32;
+                                spots.push(Spot {
+                                    px: maps[1][3 + i / 6][i % 6].as_f64().unwrap() as f32 / 1536.,
+                                    py: maps[1][6 + i / 6].as_f64().unwrap() as f32 / 1024.,
+                                    size: (104. + 14. * (i / 6) as f32) / 1536.,
+                                    who: who.into(),
+                                    coat: value("avatar"),
+                                    outfit: value("shirt") + 6 * value("hat"),
+                                });
+                            }
+                            ui.set_audience(ModelRc::new(VecModel::from(spots)));
+                        }
                         ui.set_status(
                             format!(
                                 "{}  •  {}/{}  •  {}",
