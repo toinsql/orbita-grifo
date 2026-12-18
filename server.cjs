@@ -7,6 +7,7 @@ const express = require("express"),
     transports: ["websocket"],
     maxHttpBufferSize: 210000,
   });
+const deck = require("./deck.cjs");
 const spaces = new Map(),
   roomInvites = new WeakMap();
 const tickets = new Map(),
@@ -82,7 +83,7 @@ io.on("connection", (s) => {
       rooms: space
         .filter((r) => !r.expires)
         .map(
-          ({ id, name, theme, mode, scene, capacity, furniture, locked }) => ({
+          ({
             id,
             name,
             theme,
@@ -90,6 +91,17 @@ io.on("connection", (s) => {
             scene,
             capacity,
             furniture,
+            locked,
+            playlists,
+          }) => ({
+            id,
+            name,
+            theme,
+            mode,
+            scene,
+            capacity,
+            furniture,
+            playlists,
             locked,
           }),
         ),
@@ -136,7 +148,7 @@ io.on("connection", (s) => {
     stopCast(room);
     casts.set(room, s);
     room.media = { type: "android", owner };
-    io.to(channel).emit("state", room);
+    io.to(channel).emit("state", { ...room, playlists: undefined });
     s.emit("castReady");
     let last = 0;
     s.on("castFrame", (data) => {
@@ -150,12 +162,16 @@ io.on("connection", (s) => {
       )
         return;
       last = Date.now();
-      io.to(channel).volatile.emit("castImage", owner, data);
+      for (const id of Object.keys(room.people)) {
+        const dst = io.sockets.sockets.get(id);
+        if (dst && !dst.data.noVideo)
+          dst.volatile.emit("castImage", owner, data);
+      }
     });
     s.on("disconnect", () => {
       if (casts.get(room) !== s) return;
       stopCast(room);
-      io.to(channel).emit("state", room);
+      io.to(channel).emit("state", { ...room, playlists: undefined });
     });
   });
   function summary() {
@@ -176,8 +192,10 @@ io.on("connection", (s) => {
     );
   }
   function update() {
-    io.to(channel()).emit("state", current);
+    const { playlists, ...visible } = current;
+    io.to(channel()).emit("state", visible);
   }
+  deck.attach(io, s, () => ({ room: current, user, hub, channel, persist }));
   function channel() {
     return key + "/" + current.id;
   }
@@ -187,6 +205,8 @@ io.on("connection", (s) => {
     if (current.media?.owner === s.id) stopCast(current);
     s.leave(channel());
     delete current.people[s.id];
+    if (!Object.keys(current.people).length) deck.empty(current);
+    else deck.depart(io, channel(), current);
     if (current.media?.owner === s.id && current.media.type === "screen")
       current.media = null;
     update();
@@ -299,6 +319,7 @@ io.on("connection", (s) => {
     current.people[s.id] = user;
     s.join(channel());
     update();
+    deck.send(s, current);
     summary();
   });
   s.on("leave", leave);
@@ -386,6 +407,9 @@ io.on("connection", (s) => {
     current.chat = current.chat.slice(-80);
     update();
   });
+  s.on("receiveVideo", (v) => {
+    s.data.noVideo = v === false;
+  });
   s.on("frame", (v) => {
     if (
       !current ||
@@ -404,7 +428,12 @@ io.on("connection", (s) => {
     for (const to of new Set(v.ids.slice(0, 18)))
       if (typeof to === "string" && Object.hasOwn(current.people, to)) {
         const dst = io.sockets.sockets.get(to);
-        if (!dst || dst.conn.writeBuffer.length > 18) continue;
+        if (
+          !dst ||
+          (dst.data.noVideo && [1, 2].includes(v.i)) ||
+          dst.conn.writeBuffer.length > 18
+        )
+          continue;
         (v.i === 0 || v.i === 3 ? dst : dst.volatile).emit("frame", {
           from: s.id,
           i: v.i,
@@ -453,6 +482,7 @@ io.on("connection", (s) => {
     }
   });
 });
+require("./files.cjs").routes(app);
 app.use(express.static("dist"));
 module.exports = server;
 if (require.main === module) server.listen(process.env.PORT || 3000, "0.0.0.0");

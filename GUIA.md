@@ -1,10 +1,21 @@
-# Concord Sky 3.1 • Beta
+# Concord Sky 3.2 • Beta
+
+## Bots de música e vídeo
+
+Na web e no PC completo, clique na nota musical da sala. No Android toque em **Música e vídeo**. O bot ocupa uma linha própria, sem consumir um lugar de chamada. Há uma fila mista por sala. Chamada direta por código e a edição Lite não usam os bots. A fila é encerrada quando todos saem.
+
+- **Música** pesquisa no Audius. Use nome e artista ou um link público do Spotify, YouTube ou SoundCloud para consultar o título. Confira a versão antes de adicionar. Os resultados podem ser remixes ou gravações diferentes. Cada dispositivo reproduz a faixa diretamente. Se não houver resultado, tente um título mais curto.
+- **MP3** permite enviar no PC completo e na web um arquivo autorizado ou importar um link HTTPS direto compatível com CORS. Até 12 MB por arquivo, com tráfego pelo servidor. O arquivo fica temporariamente acessível por um endereço aleatório enquanto estiver na fila. Não pode ser salvo em playlists.
+- **Vídeo** aceita links do YouTube. Escolha se todos ou só quem enviou o vídeo controlam a reprodução compartilhada. O autor pode mudar essa escolha. Se sair da chamada, os controles são liberados. A engrenagem do YouTube controla a qualidade local quando disponível. Saltos, posição e velocidades são para vídeos gravados. O site pode exigir um toque para iniciar ou impedir a incorporação. No Android escolha **Assistir aqui** para carregar o componente de vídeo.
+- **Fila** permite subir, descer e remover itens, pular, repetir e embaralhar as próximas faixas. Salve até 12 playlists por sala. Cada fila comporta até 60 itens. As listas são persistentes no servidor configurado com Supabase.
+- **Celular** tem opção de escuta em segundo plano em Música e vídeo. A minijanela automática usa o recurso do Android em aparelhos compatíveis. A câmera é desligada ao ocultar o app. A entrega de notificações depende das permissões do sistema.
+
 
 ## Escolher a versão
 
 O **Windows completo** oferece cinema, Hotel, compartilhamento WebRTC e o seletor de áudio por aplicativo. Usa Electron com inicializador Rust. A edição **Lite** é independente, usa Rust e Slint e oferece chamada de voz, convite, mensagem de sala, tela ou janela, áudio de um aplicativo e visualização flutuante. Na Lite, a mídia é retransmitida pelo servidor em qualidade reduzida, sem Hotel ou câmera. Com a sala no cenário Cinema, use o botão Cinema para ver as 18 poltronas. Não há medições de RAM no Windows ainda.
 
-No **Android 10+**, guarde seu convite e instale o APK 3.1 sobre o Concord Sky anterior. Entre na sala pela corrente. A engrenagem dá acesso ao modo de sala, cenário, foto, cores, moletom e acessórios. Toque em um participante para controlar volumes ou mandar mensagem. Para assistir em janela pequena, use a opção na engrenagem com uma transmissão ativa. O Android mostra a planta do Hotel com toque para andar. Decore na versão completa ou na web.
+No **Android 10+**, guarde seu convite e instale o APK 3.2 sobre o Concord Sky anterior. Entre na sala pela corrente. A engrenagem dá acesso ao modo de sala, cenário, foto, cores, moletom e acessórios. Toque em um participante para controlar volumes ou mandar mensagem. Para assistir em janela pequena, use a opção na engrenagem com uma transmissão ativa. O Android mostra a planta do Hotel com toque para andar. Decore na versão completa ou na web.
 
 ## Cinema e Hotel
 
@@ -48,7 +59,7 @@ Opcionalmente instale uma versão confiável do FFmpeg com ddagrab e h264_nvenc 
 Toque em **Compartilhar tela** e confirme a captura pelo Android. Prefira um único aplicativo quando disponível. As imagens passam pelo servidor com resolução reduzida e sem áudio interno. Para parar, use **Parar** na notificação do Android ou encerre a transmissão no telão.
 
 
-## Chamadas no Android 3.1
+## Chamadas no Android 3.2
 
 A interface usa componentes nativos do Android. A mídia entre o celular e os demais participantes sempre passa pelo servidor, sem criptografia de ponta a ponta. O telão recebido do PC fica limitado a cerca de 960 pixels de largura e 7 fps. A supressão de ruído depende do aparelho.
 

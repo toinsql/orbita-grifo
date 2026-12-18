@@ -27,16 +27,32 @@ public final class Voice extends Service {
                 .setAction("orbita.mute")
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE);
+    boolean active = intent != null && intent.getBooleanExtra("mic", false);
+    PendingIntent end =
+        PendingIntent.getActivity(
+            this,
+            4,
+            new Intent(this, Main.class)
+                .setAction("orbita.end")
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE);
     startForeground(
         10,
         new Notification.Builder(this, "call")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Concord Sky • Microfone ligado")
+            .setContentTitle(
+                active ? "Concord Sky • Microfone ligado" : "Concord Sky • Ouvindo a chamada")
             .setContentText("Toque para voltar à chamada")
             .setContentIntent(back)
             .setOngoing(true)
-            .addAction(new Notification.Action.Builder(null, "Silenciar", silence).build())
-            .build());
+            .addAction(
+                new Notification.Action.Builder(
+                        null, active ? "Silenciar" : "Sair da chamada", active ? silence : end)
+                    .build())
+            .build(),
+        active && Build.VERSION.SDK_INT >= 30
+            ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            : android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
     return START_NOT_STICKY;
   }
 

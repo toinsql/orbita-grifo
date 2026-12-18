@@ -160,6 +160,7 @@ function Person({ p, h }) {
   );
 }
 export function Sidebar({
+  deck,
   h,
   room,
   rooms,
@@ -373,6 +374,23 @@ export function Sidebar({
                             {v.locked && <Lock />}
                             {!!v.count && <small>{v.count}</small>}
                           </button>
+                          {room?.id === v.id && deck.d?.token && (
+                            <button
+                              className="person sky-person"
+                              onClick={() => {
+                                P("");
+                                deck.show(true);
+                              }}
+                            >
+                              <Headphones />
+                              <b>
+                                {deck.d.queue[0].kind === "video"
+                                  ? "Sky Vídeo"
+                                  : "Sky Música"}
+                              </b>
+                              <em>BOT</em>
+                            </button>
+                          )}
                           {room?.id === v.id &&
                             people.map((p) => (
                               <button

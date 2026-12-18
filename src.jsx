@@ -1,3 +1,5 @@
+import { Deck, useDeck } from "./Deck";
+import { effect } from "./effects";
 import { Start } from "./Direct";
 import { useHub, Sidebar, HubView } from "./Hub";
 import { startDesktopAudio } from "./Mixer";
@@ -276,6 +278,22 @@ function App() {
     [, redraw] = useState(0),
     [online, O] = useState(false),
     [unread, U] = useState(false);
+  const deck = useDeck(room);
+  const soundState = useRef();
+  useEffect(() => {
+    const prev = soundState.current;
+    soundState.current = room;
+    if (!room) return;
+    if (prev?.id !== room.id || Object.keys(prev.people).length < people.length)
+      effect("enter");
+    else if (Object.keys(prev.people).length > people.length) effect("leave");
+    else if (room.media && !prev.media) effect("share");
+    else if (
+      room.chat.at(-1)?.time !== prev.chat.at(-1)?.time &&
+      room.chat.at(-1)?.id !== socket.id
+    )
+      effect("message");
+  }, [room]);
   const timer = useRef(),
     log = useRef(),
     showChat = useRef(chat),
@@ -528,7 +546,17 @@ function App() {
     <div className="app">
       {desktop && <SharePicker />}
       {panel && <div className="shade" onClick={() => P("")} />}
+      {room && (
+        <Deck
+          key={room.id}
+          deck={deck}
+          toast={toast}
+          me={h.data.me}
+          admin={h.admin}
+        />
+      )}
       <Sidebar
+        deck={deck}
         {...{
           h,
           room,
@@ -597,7 +625,7 @@ function App() {
           <>
             <Lounge
               key={room.id}
-              {...{ room, walking, walk, item, place, toast }}
+              {...{ room, walking, walk, item, place, toast, deck }}
             />
             <div className="middle">
               <div

@@ -59,13 +59,16 @@ function sound(i) {
     tone.frequency.value = hz;
     tone.connect(gain);
     gain.connect(c.destination);
-    gain.gain.setValueAtTime(0.06, t);
+    gain.gain.setValueAtTime(
+      Math.max(0.0001, (0.12 * Number(localStorage.fxGain ?? 45)) / 100),
+      t,
+    );
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
     tone.start(t);
     tone.stop(t + 0.25);
   });
 }
-export function Lounge({ room, walking, walk, item, place, toast }) {
+export function Lounge({ deck, room, walking, walk, item, place, toast }) {
   const [popup, toggle] = useState(""),
     [fx, set] = useState(localStorage.fx !== "off"),
     [dms, messages] = useState([]),
@@ -154,6 +157,14 @@ export function Lounge({ room, walking, walk, item, place, toast }) {
           ))}
         </select>
       )}
+      <button
+        className="add-bot"
+        title="Bots de música e vídeo"
+        onClick={() => deck.show(true)}
+      >
+        <Music2 />
+        <span>{deck.d?.token ? "Fila · " + deck.d.queue.length : "Bots"}</span>
+      </button>
       <button title="Resenha" onClick={() => pop("fun")}>
         <Smile />
       </button>
@@ -222,6 +233,16 @@ export function Lounge({ room, walking, walk, item, place, toast }) {
               >
                 <Music2 /> Efeitos {fx ? "ligados" : "desligados"}
               </button>
+              <label>
+                Volume dos efeitos{" "}
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  defaultValue={localStorage.fxGain ?? 45}
+                  onChange={(e) => (localStorage.fxGain = e.target.value)}
+                />
+              </label>
             </>
           ) : (
             <>

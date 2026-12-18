@@ -53,6 +53,80 @@ public class Main extends Activity implements RoomLink.Listener {
     return Math.round(getResources().getDisplayMetrics().density * n);
   }
 
+  Deck deck;
+  volatile boolean sleeping, miniMode;
+  boolean background;
+  android.media.SoundPool fx;
+  int[] tones = new int[6];
+
+  void cue(int n) {
+    if (fx != null && prefs.getBoolean("effects", true) && !sleeping)
+      fx.play(tones[n], .32f, .32f, 1, 0, 1f);
+  }
+
+  void toggleBackground() {
+    if (!ready()) return;
+    background = !background;
+    if (background
+        && Build.VERSION.SDK_INT >= 33
+        && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED)
+      requestPermissions(new String[] {android.Manifest.permission.POST_NOTIFICATIONS}, 35);
+    keepCall(sound.active());
+    note(
+        background
+            ? "Chamada ativa em segundo plano. Use a notificação para voltar."
+            : "Escuta em segundo plano desativada.");
+  }
+
+  void keepCall(boolean talking) {
+    if (!talking && !background) {
+      stopService(new Intent(this, Voice.class));
+      return;
+    }
+    try {
+      startForegroundService(new Intent(this, Voice.class).putExtra("mic", talking));
+    } catch (RuntimeException e) {
+      background = false;
+      if (talking) throw e;
+      stopService(new Intent(this, Voice.class));
+    }
+  }
+
+  void mini() {
+    if ((scene.screen == null && deck.video == null)
+        || !getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+      note("Abra um vídeo ou uma transmissão num aparelho compatível.");
+      return;
+    }
+    try {
+      enterPictureInPictureMode(
+          new PictureInPictureParams.Builder()
+              .setAspectRatio(new android.util.Rational(16, 9))
+              .build());
+    } catch (RuntimeException e) {
+      note("Janela indisponível.");
+    }
+  }
+
+  @Override
+  public void onUserLeaveHint() {
+    super.onUserLeaveHint();
+    if (!left
+        && !waiting
+        && prefs.getBoolean("autopip", true)
+        && (scene.screen != null || deck.video != null)
+        && !isInPictureInPictureMode()) mini();
+  }
+
+  @Override
+  public void onStart() {
+    super.onStart();
+    sleeping = false;
+    if (link != null) link.emit("receiveVideo", true);
+    if (deck != null && deck.watching && deck.video == null && deck.isVideo()) deck.openVideo();
+  }
+
   Bitmap asset(String key) {
     if (!images.containsKey(key))
       try (java.io.InputStream input = getAssets().open(key + ".png")) {
@@ -107,7 +181,11 @@ public class Main extends Activity implements RoomLink.Listener {
     v.setScaleType(ImageView.ScaleType.FIT_CENTER);
     v.setPadding(dp(10), dp(10), dp(10), dp(10));
     v.setBackground(bg(panel, 15));
-    v.setOnClickListener(x -> action.run());
+    v.setOnClickListener(
+        x -> {
+          cue(0);
+          action.run();
+        });
     return v;
   }
 
@@ -132,6 +210,12 @@ public class Main extends Activity implements RoomLink.Listener {
     noise = prefs.getBoolean("noise", true);
     want = prefs.getString("room", "cine");
     sound = new Sound(this);
+    fx = new android.media.SoundPool.Builder().setMaxStreams(3).build();
+    for (int i = 0; i < tones.length; i++)
+      try (android.content.res.AssetFileDescriptor f = getAssets().openFd("tone" + i + ".wav")) {
+        tones[i] = fx.load(f, 1);
+      } catch (Exception ignore) {
+      }
     root = line(true);
     root.setBackgroundColor(base);
     root.setOnApplyWindowInsetsListener(
@@ -165,6 +249,7 @@ public class Main extends Activity implements RoomLink.Listener {
     tip = txt("Assistir juntos  ▾", 13, 0xffd8baff);
     tip.setOnClickListener(v -> mediaMenu());
     add(strip, tip, -2, -1, 0, 5);
+    deck = new Deck(this);
     scene = new RoomView(this);
     add(root, scene, -1, 0, 1, 2);
     chatPanel = line(true);
@@ -249,6 +334,7 @@ public class Main extends Activity implements RoomLink.Listener {
   public void event(RoomLink client, String key, JSONArray a) {
     if (client != link) return;
     if (key.equals("castImage")) {
+      if (sleeping) return;
       String b = a.optString(2);
       if (b.length() <= 200000)
         try {
@@ -262,13 +348,16 @@ public class Main extends Activity implements RoomLink.Listener {
           if (link != client || destroyed || client.done) return;
           switch (key) {
             case "connected":
-              if(!prefs.contains("identity")) prefs.edit().putString("identity",java.util.UUID.randomUUID().toString()).apply();
+              if (!prefs.contains("identity"))
+                prefs.edit().putString("identity", java.util.UUID.randomUUID().toString()).apply();
               failures = 0;
               client.emit(
                   "init",
                   group,
                   obj(
-                      "identity",prefs.getString("identity",""),"name",
+                      "identity",
+                      prefs.getString("identity", ""),
+                      "name",
                       name,
                       "avatar",
                       avatar,
@@ -279,21 +368,39 @@ public class Main extends Activity implements RoomLink.Listener {
                       "photo",
                       prefs.getString("photo", "")));
               break;
-            case "community": community=a.optJSONObject(1);break;
-            case "opened":openThread(a.optString(1));break;
-            case "thread:changed":if(conversation.equals(a.optString(1)))client.emit("thread:read",conversation);break;
-            case "thread:history":{
-              if(threadDialog==null||!conversation.equals(a.optString(1)))break;
-              JSONArray rows=a.optJSONArray(2);
-              StringBuilder text=new StringBuilder();
-              for(int j=0;j<rows.length();j++){
-                JSONObject m=rows.optJSONObject(j);
-                text.append(m.optString("name")).append("   ").append(m.optString("body")).append(m.has("file")?" [anexo]":"").append("\n\n");
-              }
-              history.setText(text);
-              ScrollView sc=(ScrollView)history.getParent();sc.post(()->sc.fullScroll(View.FOCUS_DOWN));
+            case "community":
+              community = a.optJSONObject(1);
               break;
-            }
+            case "opened":
+              openThread(a.optString(1));
+              break;
+            case "thread:changed":
+              if (conversation.equals(a.optString(1))) client.emit("thread:read", conversation);
+              break;
+            case "thread:history":
+              {
+                if (threadDialog == null || !conversation.equals(a.optString(1))) break;
+                JSONArray rows = a.optJSONArray(2);
+                StringBuilder text = new StringBuilder();
+                for (int j = 0; j < rows.length(); j++) {
+                  JSONObject m = rows.optJSONObject(j);
+                  text.append(m.optString("name"))
+                      .append("   ")
+                      .append(m.optString("body"))
+                      .append(m.has("file") ? " [anexo]" : "")
+                      .append("\n\n");
+                }
+                history.setText(text);
+                ScrollView sc = (ScrollView) history.getParent();
+                sc.post(() -> sc.fullScroll(View.FOCUS_DOWN));
+                break;
+              }
+            case "deck":
+              deck.receive(a.optJSONObject(1), a.optJSONArray(2));
+              break;
+            case "music:results":
+              deck.results(a.optJSONObject(1));
+              break;
             case "rooms":
               rooms = a.optJSONArray(1);
               if (room == null && !left && want != null) {
@@ -301,7 +408,8 @@ public class Main extends Activity implements RoomLink.Listener {
                 for (int i = 0; i < rooms.length(); i++)
                   if (want.equals(rooms.optJSONObject(i).optString("id"))) r = want;
                 want = null;
-                client.emit("join", r,inviteCode);inviteCode=null;
+                client.emit("join", r, inviteCode);
+                inviteCode = null;
               }
               break;
             case "position":
@@ -371,6 +479,12 @@ public class Main extends Activity implements RoomLink.Listener {
   void state(JSONObject r) {
     boolean changed = room == null || !r.optString("id").equals(room.optString("id"));
     if (changed) {
+      deck.reset();
+      cue(1);
+      if (sleeping) link.emit("receiveVideo", false);
+    } else if (people != null && people.length() != r.optJSONObject("people").length())
+      cue(people.length() < r.optJSONObject("people").length() ? 1 : 2);
+    if (changed) {
       scene.faces.clear();
       scene.bubbles.clear();
       last = 0;
@@ -383,7 +497,7 @@ public class Main extends Activity implements RoomLink.Listener {
     media = r.optJSONObject("media");
     if (changed || media == null || !previous.equals(owner())) {
       scene.screen = null;
-      if (media == null) full(false);
+      if (media == null && !miniMode) full(false);
     }
     HashSet<String> audio = new HashSet<>();
     for (Iterator<String> it = people.keys(); it.hasNext(); ) {
@@ -403,6 +517,7 @@ public class Main extends Activity implements RoomLink.Listener {
       JSONObject msg = history.optJSONObject(history.length() - 1);
       long time = msg.optLong("time");
       if (!changed && time != last) {
+        cue(3);
         scene.bubble(msg.optString("id"), msg.optString("text"));
         if (!chatOpen) messages.setBackground(bg(0xff7244cb, 15));
       }
@@ -418,6 +533,7 @@ public class Main extends Activity implements RoomLink.Listener {
   }
 
   void image(RoomLink client, String id, int kind, byte[] data) {
+    if (sleeping || miniMode && (kind == 1 || deck.video != null)) return;
     if (kind == 2 && !id.equals(owner())) return;
     BitmapFactory.Options options = new BitmapFactory.Options();
     options.inJustDecodeBounds = true;
@@ -426,11 +542,17 @@ public class Main extends Activity implements RoomLink.Listener {
         || options.outHeight <= 0
         || (long) options.outWidth * options.outHeight > 4000000L) return;
     options.inJustDecodeBounds = false;
+    int bound =
+        miniMode
+            ? 480
+            : kind == 1 ? 320 : Math.max(720, getResources().getDisplayMetrics().widthPixels);
+    options.inSampleSize = 1;
+    while (options.outWidth / options.inSampleSize > bound * 1.4) options.inSampleSize *= 2;
     Bitmap img = BitmapFactory.decodeByteArray(data, 0, data.length, options);
     if (img == null) return;
     main.post(
         () -> {
-          if (client != link || people == null || !people.has(id)) return;
+          if (sleeping || client != link || people == null || !people.has(id)) return;
           if (kind == 1) scene.faces.put(id, img);
           else if (id.equals(owner())) scene.screen = img;
           scene.invalidate();
@@ -477,7 +599,7 @@ public class Main extends Activity implements RoomLink.Listener {
 
   void stopMic() {
     sound.stopInput();
-    stopService(new Intent(this, Voice.class));
+    keepCall(false);
     if (link != null) link.emit("profile", obj("mic", false));
     controls();
   }
@@ -494,7 +616,7 @@ public class Main extends Activity implements RoomLink.Listener {
       return;
     }
     try {
-      startForegroundService(new Intent(this, Voice.class));
+      keepCall(true);
       if (!sound.start(
           link,
           noise,
@@ -504,6 +626,7 @@ public class Main extends Activity implements RoomLink.Listener {
                     stopMic();
                     note("Áudio interrompido");
                   }))) throw new IllegalStateException();
+      cue(5);
       link.emit("profile", obj("mic", true));
       controls();
     } catch (RuntimeException e) {
@@ -592,6 +715,7 @@ public class Main extends Activity implements RoomLink.Listener {
   @Override
   public void onRequestPermissionsResult(int code, String[] requested, int[] results) {
     super.onRequestPermissionsResult(code, requested, results);
+    if (code == 35) return;
     if (code == 22) {
       capture();
       return;
@@ -642,6 +766,8 @@ public class Main extends Activity implements RoomLink.Listener {
 
   void full(boolean on) {
     scene.full = on;
+    deck.strip.setVisibility(on ? View.GONE : View.VISIBLE);
+    if (deck.video != null) deck.video.setVisibility(on && !miniMode ? View.GONE : View.VISIBLE);
     if (on) showChat(false);
     top.setVisibility(on ? View.GONE : View.VISIBLE);
     controls.setVisibility(on ? View.GONE : View.VISIBLE);
@@ -725,10 +851,23 @@ public class Main extends Activity implements RoomLink.Listener {
   }
 
   void choose(String label, List<String> options, java.util.function.IntConsumer cb) {
-    new AlertDialog.Builder(this)
-        .setTitle(label)
-        .setItems(options.toArray(new String[0]), (d, i) -> cb.accept(i))
-        .show();
+    AlertDialog sheet =
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(label)
+            .setItems(
+                options.toArray(new String[0]),
+                (d, i) -> {
+                  cue(0);
+                  cb.accept(i);
+                })
+            .create();
+    sheet.show();
+    Window win = sheet.getWindow();
+    if (win != null) {
+      win.setGravity(Gravity.BOTTOM);
+      win.setBackgroundDrawable(bg(0xff20202d, 22));
+      win.setLayout(Math.min(dp(540), getResources().getDisplayMetrics().widthPixels), -2);
+    }
   }
 
   void ask(
@@ -755,67 +894,104 @@ public class Main extends Activity implements RoomLink.Listener {
   }
 
   JSONObject community;
-  String conversation="",inviteCode;
+  String conversation = "", inviteCode;
   AlertDialog threadDialog;
   TextView history;
-  void channels(){
-    if(community==null||link==null)return;
-    JSONArray threads=community.optJSONArray("threads"),members=community.optJSONArray("members");
-    List<String> names=new ArrayList<>(), destinations=new ArrayList<>();
-    for(int i=0;i<threads.length();i++){
-      JSONObject t=threads.optJSONObject(i);
-      JSONArray peers=t.optJSONArray("members");
-      String label=t.optString("name");
-      if(peers!=null&&label.isEmpty()) for(int j=0;j<members.length();j++){
-        JSONObject person=members.optJSONObject(j);
-        if(!person.optString("uid").equals(community.optString("me"))&&peers.toString().contains(person.optString("uid")))label=person.optString("name");
-      }
-      names.add((peers==null?"# ":"DM · ")+label);
+
+  void channels() {
+    if (community == null || link == null) return;
+    JSONArray threads = community.optJSONArray("threads"),
+        members = community.optJSONArray("members");
+    List<String> names = new ArrayList<>(), destinations = new ArrayList<>();
+    for (int i = 0; i < threads.length(); i++) {
+      JSONObject t = threads.optJSONObject(i);
+      JSONArray peers = t.optJSONArray("members");
+      String label = t.optString("name");
+      if (peers != null && label.isEmpty())
+        for (int j = 0; j < members.length(); j++) {
+          JSONObject person = members.optJSONObject(j);
+          if (!person.optString("uid").equals(community.optString("me"))
+              && peers.toString().contains(person.optString("uid")))
+            label = person.optString("name");
+        }
+      names.add((peers == null ? "# " : "DM · ") + label);
       destinations.add(t.optString("id"));
     }
-    int count=names.size();
-    for(int i=0;i<members.length();i++){
-      JSONObject person=members.optJSONObject(i);
-      if(person.optString("uid").equals(community.optString("me")))continue;
-      names.add("Conversar com "+person.optString("name"));destinations.add(person.optString("uid"));
+    int count = names.size();
+    for (int i = 0; i < members.length(); i++) {
+      JSONObject person = members.optJSONObject(i);
+      if (person.optString("uid").equals(community.optString("me"))) continue;
+      names.add("Conversar com " + person.optString("name"));
+      destinations.add(person.optString("uid"));
     }
-    choose(community.optString("name"),names,i->{
-      if(link==null)return;
-      if(i<count)openThread(destinations.get(i));
-      else link.emit("community:action",obj("type","dm","ids",new JSONArray().put(destinations.get(i))));
-    });
+    choose(
+        community.optString("name"),
+        names,
+        i -> {
+          if (link == null) return;
+          if (i < count) openThread(destinations.get(i));
+          else
+            link.emit(
+                "community:action",
+                obj("type", "dm", "ids", new JSONArray().put(destinations.get(i))));
+        });
   }
-  void openThread(String id){
-    if(link==null)return;
-    if(threadDialog!=null)threadDialog.dismiss();
-    conversation=id;
-    LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
-    ScrollView sc=new ScrollView(this);
-    history=txt("",15,Color.WHITE);history.setPadding(dp(14),dp(10),dp(14),dp(10));
-    sc.addView(history);column.addView(sc,new LinearLayout.LayoutParams(-1,dp(210)));
-    EditText entry=field("Mensagem",1600);column.addView(entry);
-    threadDialog=new AlertDialog.Builder(this).setTitle("Conversa").setView(column)
-      .setPositiveButton("Enviar",null).setNegativeButton("Fechar",null).create();
-    AlertDialog dialog=threadDialog;
-    dialog.setOnDismissListener(d->{if(threadDialog==dialog){conversation="";threadDialog=null;}});
+
+  void openThread(String id) {
+    if (link == null) return;
+    if (threadDialog != null) threadDialog.dismiss();
+    conversation = id;
+    LinearLayout column = new LinearLayout(this);
+    column.setOrientation(LinearLayout.VERTICAL);
+    ScrollView sc = new ScrollView(this);
+    history = txt("", 15, Color.WHITE);
+    history.setPadding(dp(14), dp(10), dp(14), dp(10));
+    sc.addView(history);
+    column.addView(sc, new LinearLayout.LayoutParams(-1, dp(210)));
+    EditText entry = field("Mensagem", 1600);
+    column.addView(entry);
+    threadDialog =
+        new AlertDialog.Builder(this)
+            .setTitle("Conversa")
+            .setView(column)
+            .setPositiveButton("Enviar", null)
+            .setNegativeButton("Fechar", null)
+            .create();
+    AlertDialog dialog = threadDialog;
+    dialog.setOnDismissListener(
+        d -> {
+          if (threadDialog == dialog) {
+            conversation = "";
+            threadDialog = null;
+          }
+        });
     dialog.show();
-    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-      if(link!=null&&entry.length()>0){
-        link.emit("thread:write",obj("op","send","id",id,"text",entry.getText().toString()));entry.setText("");
-      }
-    });
-    link.emit("thread:read",id);
+    dialog
+        .getButton(AlertDialog.BUTTON_POSITIVE)
+        .setOnClickListener(
+            v -> {
+              if (link != null && entry.length() > 0) {
+                link.emit(
+                    "thread:write",
+                    obj("op", "send", "id", id, "text", entry.getText().toString()));
+                entry.setText("");
+              }
+            });
+    link.emit("thread:read", id);
   }
+
   void menu() {
     ArrayList<String> items = new ArrayList<>(), ids = new ArrayList<>();
     for (int i = 0; i < rooms.length(); i++) {
       JSONObject r = rooms.optJSONObject(i);
       ids.add(r.optString("id"));
-      items.add(r.optString("name") + "   ·   " + r.optInt("count") + "/"+r.optInt("capacity",18));
+      items.add(
+          r.optString("name") + "   ·   " + r.optInt("count") + "/" + r.optInt("capacity", 18));
     }
     items.add("+ Criar sala");
     items.add("Editar sala atual");
-    items.add("Entrar por convite");items.add("Canais e mensagens diretas");
+    items.add("Entrar por convite");
+    items.add("Canais e mensagens diretas");
     choose(
         "Salas",
         items,
@@ -834,7 +1010,7 @@ public class Main extends Activity implements RoomLink.Listener {
               link.emit("join", next);
             }
           } else if (i == ids.size() + 2) invite();
-          else if(i==ids.size()+3) channels();
+          else if (i == ids.size() + 3) channels();
           else if (ready()) {
             boolean edit = i > ids.size();
             String old = room.optString("id");
@@ -939,7 +1115,10 @@ public class Main extends Activity implements RoomLink.Listener {
   @Override
   public void onPictureInPictureModeChanged(boolean pip, android.content.res.Configuration config) {
     super.onPictureInPictureModeChanged(pip, config);
+    miniMode = pip;
     full(pip);
+    scene.setVisibility(pip && deck.video != null ? View.GONE : View.VISIBLE);
+    if (link != null) link.emit("receiveVideo", pip && deck.video != null ? false : true);
     strip.setVisibility(pip ? View.GONE : View.VISIBLE);
   }
 
@@ -961,7 +1140,14 @@ public class Main extends Activity implements RoomLink.Listener {
             "Reagir",
             "Participantes",
             "Moletom",
-            "Acessório"),
+            "Acessório",
+            background ? "Desativar escuta em segundo plano" : "Manter chamada em segundo plano",
+            prefs.getBoolean("autopip", true)
+                ? "Desativar minijanela automática"
+                : "Minijanela automática",
+            prefs.getBoolean("effects", true)
+                ? "Desligar efeitos sonoros"
+                : "Ligar efeitos sonoros"),
         i -> {
           if (i == 0)
             ask(
@@ -1026,7 +1212,7 @@ public class Main extends Activity implements RoomLink.Listener {
                 "Trocar de sala",
                 Arrays.asList("Call", "Cenário", "Hotel"),
                 v -> {
-                  if (ready()) link.emit("join",new String[]{"chill","cine","games"}[v]);
+                  if (ready()) link.emit("join", new String[] {"chill", "cine", "games"}[v]);
                 });
           if (i == 9 && ready())
             choose(
@@ -1045,16 +1231,12 @@ public class Main extends Activity implements RoomLink.Listener {
                 v -> {
                   if (ready()) link.emit("ambience", obj("mode", "scene", "scene", v));
                 });
-          if (i == 10) {
-            if (scene.screen != null
-                && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
-              try {
-                enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
-              } catch (Exception e) {
-                note("Janela indisponível.");
-              }
-            else note("Abra uma transmissão em aparelho compatível.");
-          }
+          if (i == 10) mini();
+          if (i == 15) toggleBackground();
+          if (i == 16)
+            prefs.edit().putBoolean("autopip", !prefs.getBoolean("autopip", true)).apply();
+          if (i == 17)
+            prefs.edit().putBoolean("effects", !prefs.getBoolean("effects", true)).apply();
           if (i == 11 && ready())
             choose(
                 "Reagir",
@@ -1150,14 +1332,18 @@ public class Main extends Activity implements RoomLink.Listener {
           reset();
           rooms = new JSONArray();
           group = g;
-          want = r;inviteCode=u.getQueryParameter("convite");
+          want = r;
+          inviteCode = u.getQueryParameter("convite");
           left = false;
           connect();
         });
   }
 
   void reset() {
-    if(threadDialog!=null)threadDialog.dismiss();community=null;
+    background = false;
+    deck.reset();
+    if (threadDialog != null) threadDialog.dismiss();
+    community = null;
     stopCam();
     stopMic();
     sound.close();
@@ -1185,6 +1371,7 @@ public class Main extends Activity implements RoomLink.Listener {
       return;
     }
     want = room == null ? "cine" : room.optString("id");
+    cue(2);
     left = true;
     if (link != null) link.close();
     reset();
@@ -1195,10 +1382,19 @@ public class Main extends Activity implements RoomLink.Listener {
   public void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
     if ("orbita.mute".equals(intent.getAction())) stopMic();
+    if ("orbita.end".equals(intent.getAction()) && !left) leave();
   }
 
   @Override
   public void onStop() {
+    sleeping = true;
+    if (link != null) link.emit("receiveVideo", false);
+    if (deck.video != null) deck.release();
+    scene.screen = null;
+    scene.faces.clear();
+    scene.photos.clear();
+    scene.keys.clear();
+    for (String key : new String[] {"people", "rooms", "skyloft", "cinema"}) images.remove(key);
     if (lens != null) stopCam();
     super.onStop();
   }
@@ -1219,6 +1415,10 @@ public class Main extends Activity implements RoomLink.Listener {
   @Override
   public void onDestroy() {
     destroyed = true;
+    if (fx != null) {
+      fx.release();
+      fx = null;
+    }
     if (link != null) link.close();
     reset();
     main.removeCallbacksAndMessages(null);
