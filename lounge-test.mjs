@@ -28,6 +28,7 @@ try {
   await q.getByTitle("Salas", { exact: true }).click();
   await q.getByTitle("Sky Hotel").click();
   await q.waitForSelector(".iso .walker");
+  await q.locator(".lounge > button[title=Resenha] svg").waitFor();
   await p.keyboard.press("w");
   await p.waitForTimeout(450);
   await p.screenshot({ path: "/tmp/hotel.png" });

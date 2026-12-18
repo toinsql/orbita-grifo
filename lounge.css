@@ -306,9 +306,8 @@ img.avatar {
   .iso button {
     transform: translate(-50%, -50%) scaleY(1.5) rotate(45deg);
   }
-  .lounge > button:nth-child(-n + 3) svg {
-    display: none;
-  }
+  .lounge > button, .lounge > select {min-height:40px; min-width:40px}
+  .lounge > button svg {width:18px;height:18px}
   .walker {
     width: 11%;
   }
