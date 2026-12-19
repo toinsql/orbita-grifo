@@ -75,7 +75,7 @@
 }
 .gov-shell nav button[aria-current] {
   color: white;
-  background: #4f2731;
+  background: #203e55;
   font-weight: 700;
 }
 .gov-shell nav button[aria-current] svg {
@@ -141,15 +141,18 @@
 .gov-panel .primary,
 .gov-panel .gov-danger {
   margin: 16px 0 0;
+  color: var(--on-brand);
   background: var(--brand);
   min-height: 45px;
   width: 100%;
   font-weight: 700;
 }
 .gov-panel button.primary:hover:not(:disabled) {
+  color: var(--on-brand);
   background: var(--brand-hover);
 }
 .gov-panel button.gov-danger {
+  color: white;
   background: #772333;
   border: 1px solid #ff8c9b;
 }
@@ -516,6 +519,7 @@
   background: var(--brand);
 }
 .gov-panel .gov-toggle input:checked:before {
+  background: var(--on-brand);
   transform: translateX(16px);
 }
 @media (max-width: 740px) {

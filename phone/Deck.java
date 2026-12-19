@@ -408,7 +408,7 @@ final class Deck {
     label.setText(
         q.length() == 0
             ? "♫  Música e vídeo"
-            : (isVideo() ? "▶  Sky Vídeo · " : "♫  Sky Música · ")
+            : (isVideo() ? "▶  Orbit Vídeo · " : "♫  Orbit Música · ")
                 + q.optJSONObject(0).optString("title"));
     play.setText(d.optBoolean("playing") ? "Ⅱ" : "▶");
     play.setEnabled(q.length() > 0 && !locked());
@@ -439,7 +439,7 @@ final class Deck {
       p.setDataSource(
           file
               ? a.home + "api/audio/" + id
-              : "https://api.audius.co/v1/tracks/" + id + "/stream?app_name=ConcordSky");
+              : "https://api.audius.co/v1/tracks/" + id + "/stream?app_name=Orbit");
       float volume = a.prefs.getInt("skyMusic", 60) / 100f;
       p.setVolume(volume, volume);
       p.setOnPreparedListener(

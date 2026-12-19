@@ -47,7 +47,7 @@ async function search(query, parse) {
   }
   const results = async (text) => {
     const body = await json(
-      "https://api.audius.co/v1/tracks/search?limit=12&app_name=ConcordSky&query=" +
+      "https://api.audius.co/v1/tracks/search?limit=12&app_name=Orbit&query=" +
         encodeURIComponent(text),
     );
     return (body.data || [])

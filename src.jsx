@@ -1,3 +1,4 @@
+import { ImageUpload } from "./ImageUpload";
 import { Speaker, VoiceSettings } from "./Voice";
 import { Visit } from "./Visit";
 import { Portal, Invite, ask } from "./Portal";
@@ -163,12 +164,12 @@ function PhoneHelp({ toast, close }) {
   return (
     <>
       <p>
-        O navegador não captura a tela neste Android. Use o Concord Sky Tela
-        para enviar a imagem pelo servidor, sem áudio interno. Todos na sala
-        poderão ver a transmissão.
+        O navegador não captura a tela neste Android. Use o Orbit Tela para
+        enviar a imagem pelo servidor, sem áudio interno. Todos na sala poderão
+        ver a transmissão.
       </p>
       <a className="download" download href="/orbita.apk">
-        1. Baixar Concord Sky Tela · Android 10+
+        1. Baixar Orbit Tela · Android 10+
       </a>
       <p>
         Instale o APK e volte aqui. Gere um código válido por 2 minutos. Não
@@ -199,8 +200,8 @@ function PhoneHelp({ toast, close }) {
             Copiar código
           </button>
           <p>
-            3. Cole no Concord Sky Tela e confirme a captura. Para encerrar,
-            toque em Parar na notificação ou no app.
+            3. Cole no Orbit Tela e confirme a captura. Para encerrar, toque em
+            Parar na notificação ou no app.
           </p>
         </>
       )}
@@ -458,7 +459,7 @@ function App() {
         document.hidden &&
         window.Notification?.permission === "granted"
       )
-        new Notification("Concord Sky", {
+        new Notification("Orbit", {
           body: r.name + " está ligando",
           icon: "/planet.svg",
           tag: r.id,
@@ -785,7 +786,7 @@ function App() {
         <Visit
           key={visit}
           id={visit}
-          restricted={rooms.find(r=>r.id===visit)?.restricted}
+          restricted={rooms.find((r) => r.id === visit)?.restricted}
           group={space}
           close={() => visitRoom(null)}
           call={room}
@@ -822,15 +823,16 @@ function App() {
                 <Users />
                 {people.length}/{room.capacity || 8}
               </button>
-              {!room.private && !rooms.find(r=>r.id===room.id)?.restricted && (
-                <button
-                  className="invite"
-                  onClick={() => open("Convidar amigos")}
-                >
-                  <UserPlus />
-                  <span>Convidar</span>
-                </button>
-              )}
+              {!room.private &&
+                !rooms.find((r) => r.id === room.id)?.restricted && (
+                  <button
+                    className="invite"
+                    onClick={() => open("Convidar amigos")}
+                  >
+                    <UserPlus />
+                    <span>Convidar</span>
+                  </button>
+                )}
               <Btn
                 label="Chat da sala"
                 className={"chatbtn " + (chat ? "on" : "")}
@@ -1348,18 +1350,17 @@ function Modal({
             )}
             {personal && (
               <div className="devices">
-                <label>
-                  Foto do personagem
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) =>
-                      thumbnail(e.target.files[0])
-                        .then(setPhoto)
-                        .catch(() => toast("Escolha uma imagem de até 8 MB."))
-                    }
-                  />
-                </label>
+                <ImageUpload
+                  label="Foto do personagem"
+                  hint="Imagem de até 8 MB"
+                  preview={photo}
+                  accept="image/*"
+                  choose={(file) =>
+                    thumbnail(file)
+                      .then(setPhoto)
+                      .catch(() => toast("Escolha uma imagem de até 8 MB."))
+                  }
+                />
                 {photo && (
                   <button type="button" onClick={() => setPhoto("")}>
                     <img width="40" src={photo} /> Remover foto

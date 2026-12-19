@@ -132,6 +132,42 @@ try {
   stranger.emit("links:revoke", channel.code);
   await stranger.timeout(3000).emitWithAck("links:context", channel.code);
   assert.equal((await api(channel)).status, 200);
+  const store = (s, v) => s.timeout(3000).emitWithAck("server:configure", v);
+  const image =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+  const media = {
+    op: "addAsset",
+    name: "estrela",
+    pack: "Cinema",
+    kind: "sticker",
+    data: image,
+  };
+  assert((await store(stranger, media)).error);
+  assert(
+    (await store(a, { ...media, data: "data:image/png;base64,SGVsbG8=" }))
+      .error,
+  );
+  assert((await store(a, media)).ok);
+  assert((await store(a, media)).error);
+  const [sticker] = await stranger.timeout(3000).emitWithAck("server:assets");
+  assert.equal(sticker.data, image);
+  assert((await store(stranger, { op: "removeAsset", id: sticker.id })).error);
+  const noFiles = await store(a, {
+    op: "channel",
+    name: "texto",
+    category: "Conversas",
+    minutes: 0,
+    rules: [{ uid: stranger.me, files: false }],
+  });
+  assert(noFiles.id);
+  stranger.emit("thread:write", {
+    op: "send",
+    id: noFiles.id,
+    text: ":estrela:",
+  });
+  assert.match((await wait(stranger, "errorMsg"))[0], /permissão/);
+  stranger.emit("thread:write", { op: "send", id: "geral", text: ":estrela:" });
+  await wait(stranger, "thread:changed");
   a.emit("links:revoke", channel.code);
   await wait(a, "links:revoked");
   await delay(1900);
@@ -142,7 +178,13 @@ try {
     identity = randomUUID();
   const first = await connect(identity),
     second = await connect(identity);
-  const confirm = { confirm: "Turma do Sky", group };
+  const assets = await first.timeout(3000).emitWithAck("server:assets");
+  assert.deepEqual(assets, [sticker]);
+  first.emit("thread:read", "geral");
+  const [, history] = await wait(first, "thread:history");
+  assert.deepEqual(history.at(-1).bindings, [sticker.id]);
+  console.log("Packs OK: stored media, membership, permissions and restart");
+  const confirm = { confirm: "Turma do Orbit", group };
   const send = (s, event, value = confirm) =>
     s.timeout(3500).emitWithAck("server:" + event, value);
   assert((await send(host, "leave")).error);

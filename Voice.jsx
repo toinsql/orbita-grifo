@@ -117,7 +117,7 @@ export function VoiceSettings({ toast }) {
       {[
         "Cancelamento de eco",
         "Ganho automático",
-        "Compartilhar Sky Música",
+        "Compartilhar Orbit Música",
         "Silenciar notificações",
       ].map((name, i) => {
         const key = ["echo", "gain", "showSong", "silent"][i];

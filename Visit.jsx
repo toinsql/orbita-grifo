@@ -58,7 +58,7 @@ export function Visit({ group, id, close, call, toast, restricted }) {
   return (
     <main className="visit">
       <header>
-        <b>{room?.name || "Sky Hotel"}</b>
+        <b>{room?.name || "Orbit Hotel"}</b>
         {room && !restricted && <button onClick={() => V(true)}>Convidar</button>}
         {wallet && (
           <button onClick={() => S(!shop)}>★ {wallet.balance} · Loja</button>

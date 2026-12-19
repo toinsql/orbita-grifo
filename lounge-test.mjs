@@ -22,11 +22,11 @@ try {
   await p.waitForTimeout(600);
   await p.screenshot({ path: "test-output/main.png" });
   await q.screenshot({ path: "test-output/tiny.png" });
-  await p.getByTitle("Sky Hotel").click();
+  await p.getByTitle("Orbit Hotel").click();
   await p.waitForSelector(".iso .walker");
   assert.equal(await q.locator(".chair").count(), 18);
   await q.getByTitle("Salas", { exact: true }).click();
-  await q.getByTitle("Sky Hotel").click();
+  await q.getByTitle("Orbit Hotel").click();
   await q.waitForSelector(".iso .walker");
   await q.locator(".visit .lounge > button[title=Resenha] svg").waitFor();
   await p.keyboard.press("w");

@@ -1,4 +1,4 @@
-# Concord Sky 4.0 · Prévia
+# Orbit 4.0 · Prévia
 
 Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo domínio do Render. Esta é uma entrega parcial. Os resultados abaixo são locais, exceto quando indicado.
 
@@ -14,7 +14,7 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 | 13 · Hotel | Testado parcialmente | Visita em chamada, A*, colisão, compra e recompensa diária. Loja e progresso são por servidor. Faltam editor completo, emotes, presentes, missões e minijogos adicionais |
 | 14 · Cinema | Testado parcialmente | Inspeção visual dos dez ambientes e 18 lugares. Nove cenários ainda compartilham um atlas |
 | 15 · Bots | Testado parcialmente | Controle, filas, playlists, identificação de live por link e busca. Player do YouTube substituído nos testes. Catálogos adicionais e letras pendentes |
-| 16–18 · Conversas | Testado parcialmente | Upload HTTP em dois blocos, enquete e DM. Falta armazenamento durável de mídia, API de GIFs, packs, soundboard licenciada e teste de voz gravada |
+| 16–18 · Conversas | Testado parcialmente | Upload HTTP em dois blocos, enquete e DM. Faltam armazenamento durável dos anexos, chave para busca externa de GIFs, soundboard completa e teste de voz gravada |
 | 19–20 · Configurações e desempenho | Em desenvolvimento | Teste de microfone e permissões. Medição de heap JS e decodificação sintética abaixo. RAM total, FPS sustentados e hardware móvel pendentes |
 | 21–22 · Serviços e atualização | Em desenvolvimento | SQL aditivo e verificação de versão. Migração concord_sky_profiles_v4 aplicada no Supabase após ensaio com rollback. Políticas e permissões verificadas, sem alertas do verificador de segurança. Faltam sessões reais e atualização assinada |
 | 23–24 · Distribuição | Em desenvolvimento | Web, Rust Windows, Lite e Linux compilados. APK compilado sem assinatura. Certificado público conferido no APK legado. A chave privada de atualização não está no projeto |
@@ -64,7 +64,7 @@ Governance.jsx, governance.css e Hub.jsx organizam as configurações por seçã
 
 O build Vite, room-test, deck-test, links-test, permissions-test e sky-test passaram localmente. O teste de administração com dois clientes passou após corrigir a camada do menu de canais que bloqueava toques ao sair. O executor usa porta local livre. Capturas em test-output/roles-375.png, roles-1280.png e permissions-mobile.png. O teste de ordem automatizado usa setas. O arraste por toque ainda precisa de validação física.
 
-Pendências desta seção incluem packs de emojis e figurinhas, fóruns e validação no Android. Recompilar pacotes e verificar o deploy antes de considerar a mudança publicada. Ainda falta o certificado original do APK. O WhatsApp Premium continua apenas com o aviso de indisponibilidade.
+Pendências desta seção incluem fóruns e validação no Android. Recompilar pacotes e verificar o deploy antes de considerar a mudança publicada. Ainda falta o certificado original do APK. O WhatsApp Premium continua apenas com o aviso de indisponibilidade.
 
 ## Ciclo de vida de servidores e pastas · 18/12/2026
 
@@ -75,3 +75,11 @@ ServerFolders.jsx organiza os atalhos locais por conta e pasta em Portal.jsx e H
 Verificações locais em 18/12. links-test.mjs simulou o armazenamento com as rotinas reais de gravação e leitura, uma falha de gravação, reinício, dois clientes da mesma identidade e rejeição de links antigos. governance-ui-test.mjs abriu duas sessões no Edge, transferiu propriedade, saiu, excluiu, tentou reabrir, moveu atalhos, conferiu persistência e recolheu a pasta na barra lateral. A ordem foi testada por setas, mouse e toque emulado via CDP. A suíte de sala, player, links, permissões e sky-test passou, com nove larguras. Ver test-output/folders-mobile.png.
 
 phone/Main.java trata remoção do servidor e da sala. Compilação Java 8 em JDK 21, D8, AAPT e zipalign passaram para F:/ConcordBuild/lifecycle-android/Concord-Sky-unsigned.apk (4.0.1, código 7). Não distribuir este APK sem o certificado original. Não houve teste físico. Publicação e atualização dos pacotes continuam pendentes.
+
+## Orbit · 19/12/2026
+
+O nome e a cor solicitados agora são Orbit e azul-claro (#79d4ff), substituindo a orientação anterior. Foram preservados o identificador Android, o protocolo concordsky, os nomes técnicos do projeto, os caminhos dos downloads já publicados e os perfis locais. O logotipo com planeta e anel foi gerado para web, Windows, Linux e Android. A seleção de arquivo visível agora é um componente próprio em ImageUpload.jsx para emojis, foto do personagem, ícone e banner.
+
+MediaPicker.jsx, Composer.jsx, AssetEditor.jsx, expressions.cjs e os arquivos de mídia implementam busca em português com 1.914 emojis ilustrados, sugestões por dois-pontos, favoritos e recentes locais, GIFs, figurinhas, seis animações originais e seis versões estáticas. A busca externa depende de VITE_GIPHY_API_KEY e não foi validada com o provedor. O cliente Android nativo ainda requer paridade com o seletor web.
+
+O teste de mídia verificou em duas janelas a seleção de imagem, arraste, recorte, animação de três quadros, envio, reutilização e remoção. A suíte de links validou permissões e restauração dos pacotes com armazenamento local de teste. Também passaram sala, player, permissões, administração, Hotel, chat e a suíte de nove larguras. O APK em F:/ConcordBuild/orbit-android/Orbit-unsigned.apk foi compilado, alinhado e identificado pelo AAPT como Orbit. Ainda aguarda o certificado original. O nome dos pacotes nas releases anteriores permanece o mesmo. A reconstrução dos instaladores desktop e a publicação em produção ainda precisam de confirmação.

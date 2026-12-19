@@ -1,4 +1,4 @@
-# Concord Sky 4.0 · Prévia
+# Orbit 4.0 · Prévia
 
 [Aplicativo web](https://orbita-grifo.onrender.com/) · [Downloads](https://orbita-downloads.onrender.com/) · [Pacotes no GitHub](https://github.com/toinsql/orbita-grifo/releases) · [Capturas](docs/screens) · [Novidades](CHANGELOG.md) · [Estado dos testes](PROGRESS.md)
 
@@ -28,3 +28,11 @@ A captura de tela e o áudio de abas dependem do navegador. Para transmitir, pre
 Consulte COMPILAR.md para os builds. No Linux use `sh protocol.sh install` após extrair o pacote no local definitivo e `sh protocol.sh remove` antes de apagar a pasta. No Windows a associação é do instalador completo. A versão web e o desktop não abrem microfone ou câmera ao aceitar convite. O Android usa o pacote app.vercel.orbitagrifo.mobile. O arquivo public/orbita.apk é o auxiliar legado para projeção de tela e não atualiza o aplicativo principal.
 
 O endpoint /.well-known/assetlinks.json usa o SHA-256 do certificado de um APK legado do pacote principal. Verifique novamente o certificado com apksigner antes de publicar uma atualização. Não inclua a chave privada no Git.
+
+## Mídia do Orbit
+
+As imagens personalizadas são salvas em registros separados, com os mesmos requisitos de persistência do servidor. Os anexos do chat continuam temporários. A moderação pode cadastrar até 80 itens por servidor, respeitando o limite total de 2.500.000 caracteres em URLs de dados. O editor recebe arquivos de até 8 MiB e reduz as imagens antes do envio.
+
+As buscas no catálogo local funcionam sem credenciais externas. Para habilitar a busca externa configure uma chave pública de cliente em `VITE_GIPHY_API_KEY` antes de compilar e siga a [documentação do GIPHY](https://developers.giphy.com/docs/api/endpoint/). O navegador acessa o provedor diretamente.
+
+O catálogo combina as [anotações do Emojibase](public/emojibase-license.txt) e os [gráficos Twemoji, CC BY 4.0](public/twemoji-license.txt), organizados em uma folha de ícones. Os arquivos de animação originais são gerados por `node sky-reactions.mjs` com [gifenc](public/gifenc-license.txt). Para refazer os ícones de aplicativo a partir de public/planet.svg use `node orbit-icons.mjs`.

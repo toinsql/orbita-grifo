@@ -25,8 +25,9 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
   if (!g) {
     g = {
       owner: uid,
-      name: "Turma do Sky",
+      name: "Turma do Orbit",
       appearance: saved?.appearance || {},
+      assets: saved?.assets||[],
       users: new Map(),
       connections: new Map(),
       threads: new Map(),
@@ -128,7 +129,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
       me: to,
       welcome:g.welcome,
       roleSettings:g.roleSettings,
-      settingsVersion:2,
+      settingsVersion:3,
       name: g.name,
       members,
       threads,
@@ -268,9 +269,38 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
     persist();
     broadcast();
   });
-  s.on("server:configure",(v,ack)=>{
+  s.on("server:assets",ack=>{
+    if(typeof ack==="function" && permit())ack(g.assets);
+  });
+  s.on("server:configure",async(v,ack)=>{
     if(typeof ack!=="function") return;
     if(!permit(2))return ack({error:"Aguarde um momento antes de salvar."});
+    if(["addAsset","removeAsset"].includes(v?.op)){
+      if(!admin())return ack({error:"Somente a moderação pode editar os pacotes."});
+      const api=require("./expressions.cjs"), storage=require("./persistence.cjs");
+      const result=api.manage(g,v);
+      if(!result.ok)return ack(result);
+      if(result.asset){
+        try { await storage.storeAsset(result.asset); }
+        catch {return ack({error:"Falha ao salvar a imagem. Tente novamente."});}
+        const checked=api.manage(g,v);
+        if(!s.connected || !admin() || !checked.ok){
+          storage.save("asset-"+result.asset.id,()=>({deleted:true}));
+          return ack(checked.error?checked:{error:"Permissão alterada."});
+        }
+        g.assets.push(result.asset);
+        log("Adicionou "+result.asset.name+" ao pacote "+result.asset.pack);
+      }else{
+        const old=g.assets.find(a=>a.id===result.removed);
+        g.assets=g.assets.filter(a=>a!==old);
+        storage.save("asset-"+old.id,()=>({deleted:true}));
+        log("Removeu "+old.name+" de "+old.pack);
+      }
+      for(const c of g.connections.values())c.s.emit("server:asset",result);
+      persist();
+      broadcast();
+      return ack({ok:true});
+    }
     const result=policy.configure(g,uid,v,log,space);
     if(result.ok){
       if(result.voice && policy.restricted(g.voice.get(result.voice))) require("./links.cjs").restrict(s.data.group,result.voice);
@@ -475,6 +505,9 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
     if (!t.members && muted()) return fail("A moderação silenciou você.");
     const m = t.messages.find((m) => m.mid === v.mid),
       body = clean(v.text, 1600);
+    const bindings=require("./expressions.cjs").bindings(g,body,access.files);
+    if(!bindings)return fail("Figurinhas e GIFs exigem permissão para anexar arquivos.");
+    if(v.giphy && (!access.files || typeof v.giphy!=="string" || !/^[a-zA-Z0-9]{4,80}$/.test(v.giphy)))return fail("GIF indisponível.");
     if (v.op === "send") {
       const file = v.file;
       let attachment;
@@ -509,7 +542,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
         uid,
         name: member.name,
         avatar: member.avatar,
-        body,
+        body,bindings,giphy:v.giphy||undefined,
         time: Date.now(),
         reactions: {},
         file: attachment,
@@ -529,6 +562,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
     } else if (!m) return;
     else if (v.op === "edit" && m.uid === uid && body) {
       m.body = body;
+      m.bindings=bindings;
       m.edited = true;
     } else if (
       v.op === "delete" &&
@@ -575,6 +609,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
       reports:g.reports,
       audit: g.audit,
       sharedProfiles: [...g.sharedProfiles],
+      assetIds:g.assets.map(a=>a.id),
       appearance: g.appearance,
       users: [...g.users]
         .filter(
@@ -612,6 +647,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
       return uid===g.owner && value?.confirm===g.name && value?.group===s.data.group;
     },
     discardFiles(){
+      for(const asset of g.assets)require("./persistence.cjs").save("asset-"+asset.id,()=>({deleted:true}));
       for(const t of g.threads.values())for(const m of t.messages)
         if(m.file?.key)uploads.discard(m.file.key);
     },

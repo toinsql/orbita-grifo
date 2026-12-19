@@ -6,7 +6,7 @@ export function Join({ toast }) {
   const [value, V] = useState("");
   function go() {
     const path = parseInvite(value);
-    if (!path) return toast("Cole o convite completo do Concord Sky no Render.");
+    if (!path) return toast("Cole o convite completo do Orbit no Render.");
     window.dispatchEvent(new CustomEvent("preview-link",{detail:path}));
   }
   return (

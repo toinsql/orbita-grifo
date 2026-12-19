@@ -46,7 +46,7 @@ export function Start({ children }) {
     <div className="direct">
       <section>
         <img src="/planet.svg" width="55" alt="" />
-        <h1>Concord Sky</h1>
+        <h1>Orbit</h1>
         {page === "home" ? (
           <>
             <button className="primary" onClick={() => P("app")}>

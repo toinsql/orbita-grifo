@@ -340,7 +340,7 @@ function install(app, resolve, grant) {
             "</head>",
             '<meta property="og:title" content="' +
               escape(title) +
-              ' · Concord Sky"><meta property="og:image" content="https://orbita-grifo.onrender.com/' +
+              ' · Orbit"><meta property="og:image" content="https://orbita-grifo.onrender.com/' +
               image +
               '"></head>',
           ),

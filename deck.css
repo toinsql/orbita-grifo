@@ -57,7 +57,7 @@
 .sky-deck button[aria-pressed="true"],
 .sky-deck .deck-add {
   background: var(--brand);
-  color: white;
+  color: var(--on-brand);
 }
 .deck-top,
 .deck-now,
@@ -81,7 +81,7 @@
 .bot-title em,
 .sky-person em {
   background: var(--brand);
-  color: white;
+  color: var(--on-brand);
   font-size: 9px;
   padding: 3px 5px;
   letter-spacing: 0.4px;
@@ -256,7 +256,7 @@
   }
 }
 .track-wave {
-  background: linear-gradient(115deg, #40232b, #1c233c);
+  background: linear-gradient(115deg, #19364b, #1c233c);
   padding: 12px;
   border-radius: 12px;
   display: grid;

@@ -31,9 +31,9 @@
 }
 .lounge button:hover,
 .lounge button.chosen {
-  background: #51242e;
+  background: #1c4058;
   color: white;
-  border-color: #ff829069;
+  border-color: #78d5ff69;
 }
 .lounge svg,
 .pens svg {
@@ -104,7 +104,7 @@
   z-index: 30;
 }
 .scene .screen .hero {
-  background: linear-gradient(135deg, #171423, #40232b);
+  background: linear-gradient(135deg, #171423, #19364b);
 }
 .scene .screen canvas.ink {
   inset: 0;
@@ -144,7 +144,7 @@
   height: 20px;
 }
 .devices button {
-  background: #51242e;
+  background: #1c4058;
 }
 .devices .selected {
   background: #206b53;

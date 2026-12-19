@@ -109,4 +109,7 @@ async function loadMany(names) {
   }
   return result;
 }
-module.exports = { load, loadMany, save, retire };
+async function storeAsset(asset){
+  if(key)await writeRow(hash("asset-"+asset.id),asset);
+}
+module.exports = { load, loadMany, save, retire, storeAsset };

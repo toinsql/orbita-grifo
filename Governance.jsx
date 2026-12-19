@@ -1,3 +1,4 @@
+import { AssetEditor } from "./AssetEditor";
 import React, { useState, useRef, useEffect } from "react";
 import {
   Settings,
@@ -5,6 +6,7 @@ import {
   Volume2,
   ScrollText,
   KeyRound,
+  Smile,
   LogOut,
   ListTree,
   ArrowUp,
@@ -410,13 +412,13 @@ function Arrange({ h, save, busy }) {
 function RoleForm({ h, save, busy, current, select, ok }) {
   const item = h.data.roleSettings?.find((r) => r.name === current);
   const [name, N] = useState(current),
-    [color, C] = useState(item?.color || "#ff6074");
+    [color, C] = useState(item?.color || "#79d4ff");
   const [moderate, M] = useState(!!item?.moderate),
     [post, P] = useState(item?.post !== false),
     [files, F] = useState(item?.files !== false);
   const [tab, show] = useState("Exibição");
   const dirty =
-    color !== (item?.color || "#ff6074") ||
+    color !== (item?.color || "#79d4ff") ||
     moderate !== !!item?.moderate ||
     post !== (item?.post !== false) ||
     files !== (item?.files !== false) ||
@@ -463,6 +465,7 @@ function RoleForm({ h, save, busy, current, select, ok }) {
         </div>
         <div className="gov-palette">
           {[
+            "#79d4ff",
             "#ff6074",
             "#70dcbd",
             "#7fbaff",
@@ -807,6 +810,12 @@ export function Governance({ h, rooms, overview, renderPerson }) {
       [
         ["manage", "Visão geral", Settings],
         ["members", "Membros", Users],
+        h.admin &&
+          h.data.settingsVersion >= 3 && [
+            "assets",
+            "Emojis e figurinhas",
+            Smile,
+          ],
         owner && ["roles", "Cargos e hierarquia", ShieldCheck],
         h.admin && ["welcome", "Mensagem de boas-vindas", Megaphone],
       ],
@@ -840,6 +849,7 @@ export function Governance({ h, rooms, overview, renderPerson }) {
     [ok, O] = useState(false);
   const panel = h.pane.split(":")[0];
   const Component = {
+    assets: AssetEditor,
     delete: ExitServer,
     leave: ExitServer,
     members: Members,
@@ -857,6 +867,7 @@ export function Governance({ h, rooms, overview, renderPerson }) {
       ? channelList(h).find((t) => t.id === h.pane.slice(5))
       : null;
   const title = {
+    assets: "Emojis e figurinhas",
     delete: "Excluir servidor",
     leave: "Sair do servidor",
     manage: "Visão geral",

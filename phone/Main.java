@@ -29,7 +29,7 @@ public class Main extends Activity implements RoomLink.Listener {
           .connectTimeout(30, TimeUnit.SECONDS)
           .build();
   final Map<String, Bitmap> images = new HashMap<>();
-  final int accent = 0xffc9253c, base = 0xff13121b, panel = 0xff282536;
+  final int accent = 0xff79d4ff, base = 0xff13121b, panel = 0xff282536;
   final String home = "https://" + RoomLink.HOST + "/";
   SharedPreferences prefs;
   volatile RoomLink link;
@@ -231,7 +231,7 @@ public class Main extends Activity implements RoomLink.Listener {
     top = line(false);
     add(root, top, -1, 54, 0, 0);
     add(top, icon("Menu", "Salas", this::menu), 42, 42, 0, 2);
-    title = txt("Concord Sky", 19, Color.WHITE);
+    title = txt("Orbit", 19, Color.WHITE);
     title.setTypeface(Typeface.DEFAULT_BOLD);
     title.setSingleLine();
     title.setEllipsize(TextUtils.TruncateAt.END);
@@ -246,7 +246,7 @@ public class Main extends Activity implements RoomLink.Listener {
     add(root, strip, -1, 42, 0, 1);
     status = txt("Conectando…", 13, 0xff74dfbe);
     add(strip, status, 0, -1, 1, 5);
-    tip = txt("Assistir juntos  ▾", 13, 0xffff99a4);
+    tip = txt("Assistir juntos  ▾", 13, 0xff9bdeff);
     tip.setOnClickListener(v -> mediaMenu());
     add(strip, tip, -2, -1, 0, 5);
     deck = new Deck(this);
@@ -420,7 +420,7 @@ public class Main extends Activity implements RoomLink.Listener {
                       .append("\n\n");
                   if (m.optString("mid").equals(pendingMessage)) {
                     highlight = start;
-                    text.setSpan(new android.text.style.BackgroundColorSpan(0xff752938),
+                    text.setSpan(new android.text.style.BackgroundColorSpan(0xff204864),
                         start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                   }
                 }
@@ -568,7 +568,7 @@ public class Main extends Activity implements RoomLink.Listener {
       if (!changed && time != last) {
         cue(3);
         scene.bubble(msg.optString("id"), msg.optString("text"));
-        if (!chatOpen) messages.setBackground(bg(0xffc9253c, 15));
+        if (!chatOpen) messages.setBackground(bg(0xff79d4ff, 15));
       }
       if (chatOpen && (changed || time != last)) refreshChat();
       last = time;
@@ -1342,7 +1342,7 @@ public class Main extends Activity implements RoomLink.Listener {
             "Copiar link",
             (d, w) -> {
               getSystemService(android.content.ClipboardManager.class)
-                  .setPrimaryClip(ClipData.newPlainText("Concord Sky", url));
+                  .setPrimaryClip(ClipData.newPlainText("Orbit", url));
               note("Convite copiado");
             })
         .setNeutralButton(
@@ -1407,7 +1407,7 @@ public class Main extends Activity implements RoomLink.Listener {
     entries.add("Entrar por convite");
     entries.add("Criar servidor");
     if(prefs.contains("group"))entries.add("Abrir último servidor");
-    choose("Concord Sky",entries,i->{
+    choose("Orbit",entries,i->{
       if(i==0){invite();return;}
       group=i==1 ? UUID.randomUUID().toString() : prefs.getString("group",group);
       want=null;showRooms=true;left=false;connect();
@@ -1429,7 +1429,7 @@ public class Main extends Activity implements RoomLink.Listener {
         previewLink("Convite de versão anterior",()->{if(serial==invitation)acceptLink(dest);});return;
       }
     }else if("concordsky".equals(u.getScheme()))path="/"+u.getAuthority()+u.getPath();
-    else{note("Use um convite do Concord Sky.");return;}
+    else{note("Use um convite do Orbit.");return;}
     if(path==null || !path.matches("/(invite|server|user|call|hotel|channel|message)/[a-zA-Z0-9_-]{16}") || u.getQuery()!=null){note("Convite inválido.");return;}
     requestLink(path,false,serial);
   }
@@ -1496,7 +1496,7 @@ public class Main extends Activity implements RoomLink.Listener {
     full(false);
     showChat(false);
     draft.setText("");
-    title.setText("Concord Sky");
+    title.setText("Orbit");
     tip.setText("Assistir juntos  ▾");
     controls();
   }

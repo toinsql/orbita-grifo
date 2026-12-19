@@ -1,3 +1,6 @@
+import builtins from "./sky-pack.json";
+import { ImageUpload } from "./ImageUpload";
+import { RemoteGif } from "./MediaPicker";
 import { forgetServer, RailFolders } from "./ServerFolders";
 import { Governance } from "./Governance";
 import { Megaphone } from "lucide-react";
@@ -56,7 +59,8 @@ const voiceTypes = [
 ];
 const blank = { members: [], threads: [], roles: [], audit: [], reports: [] };
 export function useHub(group) {
-  const [appearance, theme] = useState({}),
+  const [assets, setAssets] = useState([]),
+    [appearance, theme] = useState({}),
     [data, set] = useState(blank),
     [view, show] = useState(""),
     [unread, U] = useState({}),
@@ -91,7 +95,27 @@ export function useHub(group) {
       if (id !== active.current)
         U((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
     };
+    let requested = false;
+    const resetAssets = () => {
+      requested = false;
+      setAssets([]);
+    };
+    const changedAsset = ({ asset, removed }) =>
+      setAssets((list) =>
+        asset
+          ? [...list.filter((a) => a.id !== asset.id), asset]
+          : list.filter((a) => a.id !== removed),
+      );
+    socket.on("disconnect", resetAssets);
+    socket.on("server:asset", changedAsset);
     const connected = (d) => {
+      if (d.settingsVersion >= 3 && !requested) {
+        requested = true;
+        socket.timeout(12000).emit("server:assets", (err, items) => {
+          if (err) requested = false;
+          else setAssets(items);
+        });
+      }
       set(d);
       if (
         active.current &&
@@ -126,6 +150,8 @@ export function useHub(group) {
     socket.on("thread:changed", changed);
     return () => {
       socket.off("server:removed", removed);
+      socket.off("disconnect", resetAssets);
+      socket.off("server:asset", changedAsset);
       socket.off("community:appearance", theme);
       socket.off("community", connected);
       socket.off("opened", go);
@@ -163,6 +189,11 @@ export function useHub(group) {
       localStorage.setItem("welcome:" + group + ":" + data.me, welcome);
       setWelcome("");
     },
+    assets,
+    media: React.useMemo(
+      () => (data.settingsVersion >= 3 ? [...assets, ...builtins] : assets),
+      [assets, data.settingsVersion],
+    ),
     appearance,
     data,
     me,
@@ -321,7 +352,7 @@ export function Sidebar({
             group={group}
             list={Object.entries({
               ...saved,
-              [group]: data.name || "Concord Sky",
+              [group]: data.name || "Orbit",
             })}
             render={([id, name], i) => (
               <IconButton
@@ -400,7 +431,7 @@ export function Sidebar({
               h.P(direct ? "newdm" : "manage");
             }}
           >
-            <b>{direct ? "Mensagens diretas" : data.name || "Concord Sky"}</b>
+            <b>{direct ? "Mensagens diretas" : data.name || "Orbit"}</b>
             {direct ? <Plus /> : <ChevronDown />}
           </button>
           <nav>
@@ -523,8 +554,8 @@ export function Sidebar({
                               <Headphones />
                               <b>
                                 {deck.d.queue[0].kind === "video"
-                                  ? "Sky Vídeo"
-                                  : "Sky Música"}
+                                  ? "Orbit Vídeo"
+                                  : "Orbit Música"}
                               </b>
                               <em>BOT</em>
                             </button>
@@ -673,18 +704,13 @@ function ServerAppearance({ h }) {
       <p>O ícone, o banner e a descrição ficam visíveis nos convites.</p>
       {["icon", "banner"].map((key) => (
         <div key={key}>
-          <label>
-            {key === "icon" ? "Ícone" : "Banner"}
-            <input
-              type="file"
-              disabled={busy}
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => {
-                upload(key, e.target.files[0]);
-                e.target.value = "";
-              }}
-            />
-          </label>
+          <ImageUpload
+            label={key === "icon" ? "Ícone" : "Banner"}
+            hint="PNG, JPG ou WebP de até 10 MB"
+            disabled={busy}
+            preview={draft[key]}
+            choose={(file) => upload(key, file)}
+          />
           {draft[key] && (
             <button
               type="button"
@@ -1277,6 +1303,7 @@ function Thread({ h, share }) {
     [query, Q] = useState(""),
     [pins, A] = useState(false),
     [typing, T] = useState(""),
+    [gif, pickGif] = useState(null),
     [emoji, K] = useState();
   const end = useRef(),
     input = useRef(),
@@ -1325,6 +1352,7 @@ function Thread({ h, share }) {
     } else if (stick.current) end.current?.scrollIntoView();
   }, [rows]);
   const clear = () => {
+    pickGif(null);
     E(null);
     J(null);
     F(null);
@@ -1340,6 +1368,7 @@ function Thread({ h, share }) {
     write(edit ? "edit" : "send", {
       mid: edit?.mid,
       text: draft,
+      giphy: gif || undefined,
       reply: reply?.mid,
       file,
       options,
@@ -1507,11 +1536,19 @@ function Thread({ h, share }) {
                     </button>
                   )}
                   <div className="body-text">
-                    <Text body={m.body} />
+                    <Text
+                      body={m.body}
+                      assets={h.media}
+                      bindings={m.bindings}
+                    />
+                    {m.giphy && <RemoteGif id={m.giphy} />}
                     {m.edited && " (editada)"}
                   </div>
                   {m.file?.key ? (
-                    <Attachment file={m.file} />
+                    <Attachment
+                      file={m.file}
+                      reuse={canWrite && canAttach && !edit ? attach : null}
+                    />
                   ) : (
                     m.file && (
                       <a href={m.file.data} download={m.file.name}>
@@ -1643,6 +1680,14 @@ function Thread({ h, share }) {
         </div>
       ) : (
         <form className="composer" onSubmit={send}>
+          {gif && (
+            <div className="gif-draft">
+              <RemoteGif id={gif} />
+              <IconButton label="Remover GIF" onClick={() => pickGif(null)}>
+                <X />
+              </IconButton>
+            </div>
+          )}
           {progress !== null && (
             <div>
               <progress value={progress} max="100" />
@@ -1731,9 +1776,25 @@ function Thread({ h, share }) {
                 )}
                 <Extras
                   attach={attach}
-                  insert={(x) => {
-                    D((v) => (v + x).slice(0, 1600));
+                  h={h}
+                  input={input}
+                  draft={draft}
+                  remote={(id, title) => {
+                    pickGif(id);
+                    D((v) => v || "GIF · " + title.slice(0, 120));
                     input.current.focus();
+                  }}
+                  insert={(x, trim) => {
+                    const el = input.current;
+                    const from = trim ? draft.length - trim : el.selectionStart;
+                    const to = trim ? draft.length : el.selectionEnd;
+                    const next = draft.slice(0, from) + x + draft.slice(to);
+                    if (next.length > 1600) return;
+                    D(next);
+                    requestAnimationFrame(() => {
+                      el.focus();
+                      el.setSelectionRange(from + x.length, from + x.length);
+                    });
                   }}
                   locked={!canAttach || progress !== null}
                 />
@@ -1771,7 +1832,9 @@ function Thread({ h, share }) {
   );
 }
 
-function Attachment({ file }) {
+function Attachment({ file, reuse }) {
+  const [copying, setCopying] = useState(false),
+    [err, fail] = useState("");
   const url = origin + "/api/attachment/" + file.key,
     dialog = useRef(),
     [zoom, Z] = useState(false);
@@ -1782,6 +1845,31 @@ function Attachment({ file }) {
           <button onClick={() => dialog.current.showModal()}>
             <img loading="lazy" src={url} alt={file.name} />
           </button>
+          {reuse && file.type === "image/gif" && (
+            <button
+              disabled={copying}
+              onClick={async () => {
+                setCopying(true);
+                fail("");
+                try {
+                  const r = await fetch(url);
+                  if (!r.ok) throw Error();
+                  await reuse(
+                    new File([await r.blob()], file.name, {
+                      type: "image/gif",
+                    }),
+                  );
+                } catch {
+                  fail("Este GIF expirou ou está indisponível.");
+                } finally {
+                  setCopying(false);
+                }
+              }}
+            >
+              {copying ? "Preparando…" : "Reutilizar GIF"}
+            </button>
+          )}
+          {err && <span role="alert">{err}</span>}
           <dialog ref={dialog}>
             <button onClick={() => dialog.current.close()}>Fechar</button>
             <button

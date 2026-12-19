@@ -1,0 +1,125 @@
+.sky-upload {
+  min-width: 0;
+  margin: 14px 0 8px;
+}
+.sky-upload input[type="file"][hidden] {
+  display: none !important;
+}
+.sky-upload button.image-drop {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  background: #171720;
+  color: #f5f3fa;
+  border: 1px dashed #666473;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+.sky-upload.large button.image-drop {
+  padding: 22px 20px;
+}
+.sky-upload .image-drop > * {
+  pointer-events: none;
+}
+.sky-upload .image-drop > svg {
+  width: 26px;
+  height: 26px;
+  color: var(--brand-text);
+  flex: none;
+  stroke-width: 1.7;
+}
+.sky-upload.large .image-drop > svg {
+  width: 34px;
+  height: 34px;
+}
+.sky-upload .image-drop > img {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.sky-upload .image-drop > span:first-of-type {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.sky-upload strong {
+  font-size: 14px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sky-upload .image-drop small {
+  display: block;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #bdbacb;
+}
+.sky-upload .image-drop .upload-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #343443;
+  color: #fff;
+  padding: 9px 14px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.sky-upload.large .image-drop .upload-action {
+  color: var(--on-brand);
+  background: var(--brand);
+}
+.sky-upload .upload-action svg {
+  width: 16px;
+  height: 16px;
+}
+.sky-upload
+  button.image-drop:is(:hover, :focus-visible, .dragging):not(:disabled) {
+  background: #172e3d;
+  border-color: var(--brand-bright);
+}
+.sky-upload button.image-drop.dragging {
+  border-style: solid;
+  box-shadow: inset 0 0 0 1px var(--brand-bright);
+}
+.sky-upload .image-drop:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+@media (max-width: 570px) {
+  .sky-upload button.image-drop,
+  .sky-upload.large button.image-drop {
+    padding: 14px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .sky-upload .image-drop .upload-action {
+    justify-content: center;
+    width: 100%;
+    min-height: 42px;
+  }
+  .sky-upload .image-drop strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.sky-upload .image-drop .upload-touch {
+  display: none;
+}
+@media (max-width: 570px), (pointer: coarse) {
+  .sky-upload .image-drop .upload-pointer {
+    display: none;
+  }
+  .sky-upload .image-drop .upload-touch {
+    display: inline;
+  }
+}

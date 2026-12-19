@@ -48,8 +48,8 @@
   color: #bcbdd1;
 }
 .sky-side [aria-current] {
-  background: #40232b;
-  color: #d2c5ff;
+  background: #19364b;
+  color: #c5edff;
 }
 .sky-self,
 .sky-row {
@@ -95,7 +95,7 @@
   overflow: hidden;
   padding: clamp(25px, 3vw, 48px);
   border-radius: 24px;
-  background: linear-gradient(110deg, #28273f, #40232b 62%, #682f3b);
+  background: linear-gradient(110deg, #28273f, #19364b 62%, #22597a);
   border: var(--border);
 }
 .sky-hero > div {
@@ -152,7 +152,7 @@
 .sky-card .sky-cta,
 .sky-dialog button:last-child {
   background: var(--brand) !important;
-  color: white !important;
+  color: var(--on-brand) !important;
 }
 .sky-home button:hover,
 .sky-card button:hover {
@@ -184,7 +184,7 @@
   height: 42px;
   padding: 10px;
   border-radius: 12px;
-  background: #40232b;
+  background: #19364b;
   color: var(--brand-text);
 }
 .sky-short button:nth-child(2) svg:first-child {
@@ -521,7 +521,6 @@ input:focus-visible {
 .composer {
   position: relative;
 }
-.emoji-panel,
 .recording {
   position: absolute;
   bottom: 100%;
@@ -533,39 +532,11 @@ input:focus-visible {
   border-radius: 16px;
   box-shadow: 0 8px 42px #08071585;
 }
-.emoji-panel > button {
-  float: right;
-}
-.emoji-panel select {
-  padding: 10px;
-  background: #171820;
-  border: 0;
-  border-radius: 8px;
-}
-.emoji-panel > div {
-  display: flex;
-  flex-wrap: wrap;
-  max-height: 36dvh;
-  overflow: auto;
-  clear: both;
-}
-.emoji-panel span {
-  display: flex;
-  align-items: center;
-}
-.emoji-panel span button {
-  padding: 6px;
-  font-size: 24px;
-}
-.emoji-panel span button svg {
-  width: 14px;
-  height: 14px;
-}
 .body-text a {
   color: #b3bcff;
 }
 .body-text mark {
-  background: #51242e;
+  background: #1c4058;
   color: #dcd5ff;
   border-radius: 4px;
 }
@@ -670,14 +641,14 @@ input:focus-visible {
   justify-content: space-between;
   color: #f4eff2;
   padding: 8px 14px;
-  background: #41232b;
+  background: #20384e;
   border-radius: 8px;
   margin: 12px 0;
 }
 .sky-folder {
   margin-top: 18px;
   padding-left: 12px;
-  border-left: 2px solid #683340;
+  border-left: 2px solid #396e89;
 }
 .sky-folder summary {
   cursor: pointer;
@@ -711,7 +682,7 @@ input:focus-visible {
 .sky-folder-row > button:last-child:not(:only-child) {
   width: 46px;
   height: 46px;
-  color: #ffd2d6;
+  color: #c9eaff;
 }
 .sky-folder-edit {
   padding: 12px 0 16px;
@@ -739,6 +710,7 @@ input:focus-visible {
   background: #302e3a;
 }
 .sky-folder-edit button[type="submit"] {
+  color: var(--on-brand);
   background: var(--brand);
 }
 .sky-folder-edit button:disabled {
@@ -748,7 +720,7 @@ input:focus-visible {
   display: grid;
   gap: 6px;
   border-radius: 18px;
-  background: #322630;
+  background: #1c3243;
   padding-bottom: 4px;
 }
 .rail-folder > button:first-child {
@@ -756,5 +728,5 @@ input:focus-visible {
   background: transparent;
 }
 .rail-folder > button:first-child:hover {
-  background: #54333c;
+  background: #245373;
 }

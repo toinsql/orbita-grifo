@@ -1,23 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Mic, Square, Smile, Star, X } from "lucide-react";
-const packs = {
-  Rostos:
-    "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😋 😜 🤪 🤩 😎 🥳 😢 😭 😡 😱 🥺 😴 🤔 🫠 🥹",
-  Gestos: "👍 👎 👋 🙌 👏 🤝 ✌️ 🫶 🤞 👌 👉 🙏 💪 🤌 🫡",
-  Corações: "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🩷 💔 💖 💕 💞 💘",
-  Natureza: "🐶 🐱 🦊 🦁 🐼 🦋 🐥 🐙 🐳 🌱 🌷 🌻 🌸 🌙 🌎 🌈 ⭐ ☀️ 🔥 💧 ❄️",
-  Atividades: "⚽ 🏀 🎮 🎲 🎧 🎤 🎸 🎬 🍿 🏆 🎉 ✨ 💡 🎯 🚀 🛸 🎁 🥇",
-};
-export function Extras({ attach, insert, locked }) {
+import { Mic, Square } from "lucide-react";
+import { MediaPicker, EmojiText } from "./MediaPicker";
+export function Extras({ attach, ...media }) {
+  const { locked } = media;
   const recording = useRef(),
     mounted = useRef(true),
     [active, A] = useState(false),
-    [open, O] = useState(false),
-    [error, E] = useState(""),
-    [category, C] = useState("Rostos"),
-    [favorites, F] = useState(() =>
-      JSON.parse(localStorage.favoriteEmoji || "[]"),
-    );
+    [error, E] = useState("");
   useEffect(
     () => () => {
       mounted.current = false;
@@ -68,21 +57,9 @@ export function Extras({ attach, insert, locked }) {
       E("Microfone indisponível. Verifique a permissão.");
     }
   }
-  const items =
-    category === "Favoritos"
-      ? favorites
-      : category === "Recentes"
-        ? JSON.parse(localStorage.recentEmoji || "[]")
-        : packs[category].split(" ");
   return (
     <>
-      <button
-        type="button"
-        aria-label="Emojis da conversa"
-        onClick={() => O(!open)}
-      >
-        <Smile />
-      </button>
+      <MediaPicker {...media} />
       {window.MediaRecorder && (
         <button
           type="button"
@@ -102,69 +79,36 @@ export function Extras({ attach, insert, locked }) {
           {error || "Gravando · Toque para parar"}
         </button>
       )}
-      {open && (
-        <section className="emoji-panel">
-          <button
-            type="button"
-            aria-label="Fechar emojis"
-            onClick={() => O(false)}
-          >
-            <X />
-          </button>
-          <select value={category} onChange={(e) => C(e.target.value)}>
-            {[...Object.keys(packs), "Favoritos", "Recentes"].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-          {!items.length && <p>Nenhum emoji aqui ainda.</p>}
-          <div>
-            {items.map((x) => (
-              <span key={x}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    insert(x);
-                    localStorage.recentEmoji = JSON.stringify(
-                      [
-                        x,
-                        ...JSON.parse(localStorage.recentEmoji || "[]").filter(
-                          (v) => v !== x,
-                        ),
-                      ].slice(0, 24),
-                    );
-                    O(false);
-                  }}
-                >
-                  {x}
-                </button>
-                <button
-                  type="button"
-                  aria-label={"Favoritar " + x}
-                  onClick={() => {
-                    const next = favorites.includes(x)
-                      ? favorites.filter((v) => v !== x)
-                      : [x, ...favorites];
-                    localStorage.favoriteEmoji = JSON.stringify(next);
-                    F(next);
-                  }}
-                >
-                  <Star fill={favorites.includes(x) ? "#ffc854" : "none"} />
-                </button>
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
     </>
   );
 }
-export function Text({ body }) {
+export function Text({ body, assets = [], bindings = [] }) {
   return body
     .split(
       /(\x60{3}[\s\S]*?\x60{3}|\x60[^\x60]+\x60|\|\|.+?\|\||\*\*.+?\*\*|https?:\/\/[^\s<>]+|@[\p{L}0-9_]+)/gu,
     )
     .map((v, i) => {
-      if (i % 2 === 0) return v;
+      if (i % 2 === 0) {
+        if (!bindings.length) return <EmojiText key={i} text={v} />;
+        return v.split(/(:[a-z0-9_]{2,28}:)/g).map((piece, n) => {
+          const asset =
+            n % 2 === 1 &&
+            assets.find(
+              (a) => bindings.includes(a.id) && piece === ":" + a.name + ":",
+            );
+          return asset ? (
+            <img
+              className={"inline-" + asset.kind}
+              key={i + "-" + n}
+              src={asset.data}
+              alt={piece}
+              title={piece}
+            />
+          ) : (
+            <EmojiText key={i + "-" + n} text={piece} />
+          );
+        });
+      }
       if (v.startsWith("**")) return <strong key={i}>{v.slice(2, -2)}</strong>;
       if (v.startsWith("||"))
         return (

@@ -176,14 +176,14 @@ try {
   await manage("Transferir propriedade");
   await gov.getByLabel("Novo proprietário").selectOption({ label: "Brisa" });
   assert(await btn(gov, "Transferir propriedade").isDisabled());
-  await gov.locator("input").fill("Turma do Sky");
+  await gov.locator("input").fill("Turma do Orbit");
   await btn(gov, "Transferir propriedade").click();
   await gov.waitFor({ state: "hidden" });
   await guest.locator(".group-title").click();
   await btn(guest, "Cargos e hierarquia").waitFor();
   await btn(guest, "Fechar").click();
   await manage("Sair do servidor");
-  await gov.locator("input").fill("Turma do Sky");
+  await gov.locator("input").fill("Turma do Orbit");
   await btn(gov, "Confirmar saída").click();
   await host.getByText("Você saiu do servidor.", { exact: true }).waitFor();
   assert.equal(await host.evaluate(() => localStorage.group), undefined);
@@ -192,7 +192,7 @@ try {
   const panel = guest.locator(".gov-panel");
   await panel.locator("input").fill("Outro");
   assert(await btn(panel, "Excluir definitivamente").isDisabled());
-  await panel.locator("input").fill("Turma do Sky");
+  await panel.locator("input").fill("Turma do Orbit");
   await btn(panel, "Excluir definitivamente").click();
   await guest.getByText("Servidor excluído.", { exact: true }).waitFor();
   await host.goto(root);

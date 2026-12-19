@@ -20,6 +20,7 @@ try {
         "stage-test",
         "deck-ui-test",
         "governance-ui-test",
+        "media-ui-test",
       ]) {
     console.log("Running", file);
     const child = spawn(process.execPath, [file + ".mjs"], {

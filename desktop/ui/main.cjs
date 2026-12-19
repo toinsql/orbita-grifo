@@ -14,10 +14,7 @@ const port = process.env.ORBITA_PORT;
 const token = process.env.ORBITA_SESSION;
 delete process.env.ORBITA_SESSION;
 if (!/^\d{1,5}$/.test(port) || !/^[0-9a-f]{32}$/.test(token)) {
-  dialog.showErrorBox(
-    "Concord Sky",
-    "Abra o aplicativo Concord Sky na pasta principal.",
-  );
+  dialog.showErrorBox("Orbit", "Abra o aplicativo Orbit na pasta principal.");
   app.exit();
 }
 const origin = "http://127.0.0.1:" + port;
@@ -29,7 +26,16 @@ const local = (url) => {
   }
 };
 const icon = path.join(__dirname, "icon.png");
-app.setName("Concord Sky");
+// Preserve the existing profile, cookies and saved device choices across the rename.
+const profile = path.join(app.getPath("appData"), "Concord Sky");
+if (
+  !app.commandLine.hasSwitch("user-data-dir") &&
+  require("node:fs").existsSync(profile)
+) {
+  app.setPath("userData", profile);
+  app.setPath("sessionData", profile);
+}
+app.setName("Orbit");
 app.setAppUserModelId("com.orbita.desktop");
 let win, pending;
 const raw = process.argv.find((v) =>
@@ -144,7 +150,7 @@ function setup() {
     } catch {}
     if (names.every((n) => grants.includes(n))) return cb(true);
     const approved = dialog.showMessageBoxSync(win, {
-      title: "Concord Sky",
+      title: "Orbit",
       message: "Permitir acesso a " + names.join(" e ") + "?",
       detail: "Você pode desligar o dispositivo nos controles da chamada.",
       buttons: ["Permitir uma vez", "Cancelar", "Lembrar neste computador"],
@@ -237,7 +243,7 @@ function setup() {
   Menu.setApplicationMenu(null);
   nativeTheme.themeSource = "dark";
   win = new BrowserWindow({
-    title: "Concord Sky",
+    title: "Orbit",
     width: 1360,
     height: 858,
     minWidth: 780,
@@ -277,7 +283,7 @@ function setup() {
   });
   win.loadURL(origin + "/").catch((e) => {
     dialog.showErrorBox(
-      "Concord Sky",
+      "Orbit",
       "Não foi possível abrir o aplicativo. " + e.message,
     );
     app.quit();

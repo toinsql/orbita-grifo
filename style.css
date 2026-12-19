@@ -8,10 +8,11 @@
     sans-serif;
   color: #f7f5ff;
   --border: 1px solid #ffffff10;
-  --brand: #c9253c;
-  --brand-hover: #dc2841;
-  --brand-bright: #ff5366;
-  --brand-text: #ff99a4;
+  --brand: #79d4ff;
+  --on-brand: #082537;
+  --brand-hover: #abe7ff;
+  --brand-bright: #54c7ff;
+  --brand-text: #9bdeff;
 }
 button,
 input {
@@ -166,12 +167,12 @@ nav small svg,
 .selected,
 .on,
 .filtered {
-  background: #ff526833;
+  background: #67ceff33;
   color: var(--brand-text);
 }
 .selected {
   color: #e0d3ff;
-  background: #51242e;
+  background: #1c4058;
 }
 .selected > svg {
   color: var(--brand-text);
@@ -228,7 +229,7 @@ nav .person {
 .pic {
   position: relative;
   border-radius: 50%;
-  background: #682f3b;
+  background: #22597a;
   width: 39px;
   height: 39px;
   display: grid;
@@ -289,14 +290,16 @@ header {
 .invite,
 .primary {
   margin-left: auto;
+  color: var(--on-brand);
   background: var(--brand);
-  border: 1px solid #ff829066;
+  border: 1px solid #78d5ff66;
   padding: 9px 16px;
   box-shadow: inset 0 1px #ffffff14;
   flex-shrink: 0;
 }
 .invite:hover,
 .primary:hover {
+  color: var(--on-brand);
   background: var(--brand-hover);
 }
 .invite svg {
@@ -482,8 +485,9 @@ h1 {
   height: 1.65cqw;
 }
 .me {
+  color: var(--on-brand);
   background: var(--brand);
-  border: 1px solid #ff829066;
+  border: 1px solid #78d5ff66;
 }
 .sit {
   position: absolute;
@@ -550,7 +554,7 @@ footer {
   margin: 0 4px;
 }
 .controls .filtered {
-  background: #51242e;
+  background: #1c4058;
 }
 .controls .hang {
   background: #ed5268;
@@ -561,7 +565,7 @@ footer {
 }
 .active {
   background: var(--brand) !important;
-  color: white;
+  color: var(--on-brand);
 }
 .connected {
   position: absolute;
@@ -611,7 +615,7 @@ article {
   width: 96px;
   display: flex;
   justify-content: space-between;
-  background: radial-gradient(#ff526838, transparent 70%);
+  background: radial-gradient(#67ceff38, transparent 70%);
 }
 .planet svg {
   width: 57px;
@@ -757,7 +761,7 @@ h2 {
   bottom: 25px;
   left: 50%;
   transform: translateX(-50%);
-  background: #51242e;
+  background: #1c4058;
   padding: 15px;
   border-radius: 12px;
   width: max-content;
@@ -1074,7 +1078,7 @@ h2 {
 }
 .previews button[aria-pressed="true"] {
   border-color: var(--brand-text);
-  background: #51242e;
+  background: #1c4058;
 }
 .previews img {
   width: 100%;

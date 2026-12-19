@@ -217,7 +217,7 @@ export function Track({ d, send, toast }) {
         ? origin + "/api/audio/" + item.source
         : "https://api.audius.co/v1/tracks/" +
           item.source +
-          "/stream?app_name=ConcordSky";
+          "/stream?app_name=Orbit";
   function align() {
     const el = ref.current;
     if (!el) return;

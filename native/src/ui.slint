@@ -1,7 +1,7 @@
 import { LineEdit, ComboBox, Slider, CheckBox, TextEdit } from "std-widgets.slint";
 component Action inherits Rectangle {
  in property<string> label;
- in property<color> tint: #322b49;
+ in property<color> tint: #1b394f;
  callback click();
  height: 36px; min-width: 76px;
  background: tap.has-hover ? tint.brighter(20%) : tint;
@@ -9,9 +9,9 @@ component Action inherits Rectangle {
  Text {text: root.label; font-size:13px; font-weight:600; color:white; horizontal-alignment:center; vertical-alignment:center;}
  tap:=TouchArea {clicked=>{root.click();}}
 }
-component Caption inherits Text {color:#c5bddb; font-size:13px; overflow:elide;}
+component Caption inherits Text {color:#c3e8ff; font-size:13px; overflow:elide;}
 export component Mini inherits Window {
- title:"Concord Sky • Tela"; always-on-top:true; background:#101016;
+ title:"Orbit • Tela"; always-on-top:true; background:#101016;
  preferred-width:440px; preferred-height:260px;
  in property<image> picture;
  Image {source:root.picture;image-fit:contain;}
@@ -22,7 +22,7 @@ export component App inherits Window {
  in-out property<bool> cinema;
  in property<bool> has-film;
  callback seat(int);
- title:"Concord Sky Lite   •   Windows"; background:#111017;
+ title:"Orbit Lite   •   Windows"; background:#111017;
  preferred-width:960px;preferred-height:700px;
  min-width:840px;min-height:640px;
  icon:@image-url("../planet.png");
@@ -53,15 +53,15 @@ export component App inherits Window {
  padding:22px; spacing:12px;
  HorizontalLayout {spacing:10px;height:40px;
  Image {source:@image-url("../planet.png");width:40px;}
- Text {text:"Concord Sky";font-size:23px;font-weight:800;color:white;vertical-alignment:center;}
- Caption {text:"LITE    /    BETA"; color:#b69afc;vertical-alignment:center;}
+ Text {text:"Orbit";font-size:23px;font-weight:800;color:white;vertical-alignment:center;}
+ Caption {text:"LITE    /    BETA"; color:#79d4ff;vertical-alignment:center;}
  Rectangle {horizontal-stretch:1;}
  Caption {text:root.status;vertical-alignment:center;color:#88e5c3;}
  }
  HorizontalLayout {spacing:8px;height:38px;
  LineEdit {text<=>root.name;placeholder-text:"Nome";width:145px;}
  LineEdit {text<=>root.url;placeholder-text:"Link de convite";horizontal-stretch:1;}
- Action {label:"Entrar";tint:#7049de;click=>{root.action("join");}}
+ Action {label:"Entrar";tint:#176793;click=>{root.action("join");}}
  Action {label:"Criar sala";click=>{root.action("new");}}
  Action {label:"Copiar";click=>{root.action("copy");}}
  }
@@ -82,7 +82,7 @@ export component App inherits Window {
  video:=ComboBox {model:root.sources;}
  Caption {text:"SOM DO APLICATIVO E SUBPROCESSOS";}
  audio-source:=ComboBox {model:root.apps;}
- Action {label:root.sharing?"Trocar fonte":"Compartilhar";tint:#6740c9;click=>{root.action("share");}}
+ Action {label:root.sharing?"Trocar fonte":"Compartilhar";tint:#176793;click=>{root.action("share");}}
  if root.sharing: Action {label:"Parar transmissão";tint:#9f344b;click=>{root.action("stop");}}
  Rectangle {vertical-stretch:1;}
  }}
@@ -121,7 +121,7 @@ export component App inherits Window {
  }
  }
  HorizontalLayout {spacing:9px;
- Action {label:root.mic?"Desligar microfone":"Ligar microfone";tint:root.mic?#196b58:#6740c9;click=>{root.action("mic");}}
+ Action {label:root.mic?"Desligar microfone":"Ligar microfone";tint:root.mic?#196b58:#176793;click=>{root.action("mic");}}
  if root.joined && root.has-film: Action {label:root.cinema?"Call":"Cinema"; click=>{root.cinema=!root.cinema;}}
  Action {label:"Flutuante";click=>{root.action("mini");}}
  Action {label:"Sair";tint:#95324c;click=>{root.action("exit");}}

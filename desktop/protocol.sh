@@ -9,7 +9,7 @@ install)
  case "$root" in *[!A-Za-z0-9_./\ -]*) echo "Use uma pasta sem caracteres especiais"; exit 1;; esac
  cat > "$entry" <<EOF
 [Desktop Entry]
-Name=Concord Sky
+Name=Orbit
 Type=Application
 Exec="$root/Orbita" %u
 Icon=$root/runtime/resources/app/icon.png

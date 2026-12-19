@@ -154,6 +154,7 @@ try {
     mkdirSync(folder, { recursive: true });
     await page.goto(root + "/downloads");
     await page.getByRole("heading", { name: "Escolha sua versão" }).waitFor();
+    assert.equal(await page.locator("h1").innerText(), "Orbit");
     assert.equal(await page.locator("article a").count(), 3);
     assert.equal(await page.locator("article code").count(), 3);
     for (const width of [320, 1366]) {
@@ -166,6 +167,20 @@ try {
     }
     await page.screenshot({ path: folder + "/downloads.png", fullPage: true });
     await page.goto(root);
+    await page.locator(".sky-brand").first().waitFor({ state: "attached" });
+    assert.match(await page.title(), /^Orbit /);
+    assert.equal(
+      (await page.locator(".sky-brand").first().innerText()).trim(),
+      "Orbit",
+    );
+    assert.equal(
+      await page.evaluate(() =>
+        getComputedStyle(document.documentElement)
+          .getPropertyValue("--brand")
+          .trim(),
+      ),
+      "#79d4ff",
+    );
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).first().click();
     for (const [width, height] of [
@@ -207,6 +222,8 @@ try {
     await page.locator(".group-title").click();
     await page.getByText("Personalizar servidor").click();
     const editor = page.locator(".server-design");
+    assert.equal(await editor.locator('input[type="file"]:visible').count(), 0);
+    assert.equal(await editor.locator(".image-drop:visible").count(), 2);
     for (const field of ["Ícone", "Banner"]) {
       await editor
         .getByLabel(field, { exact: true })
@@ -259,13 +276,11 @@ try {
       identity: randomUUID(),
     });
     await wait(helper, "community");
-    const channelLink = await helper
-      .timeout(5000)
-      .emitWithAck("links:create", {
-        kind: "channel",
-        target: "geral",
-        uses: 1,
-      });
+    const channelLink = await helper.timeout(5000).emitWithAck("links:create", {
+      kind: "channel",
+      target: "geral",
+      uses: 1,
+    });
     assert(channelLink.path);
     const openedAt = await page.evaluate((path) => {
       window.dispatchEvent(new CustomEvent("preview-link", { detail: path }));
@@ -278,7 +293,7 @@ try {
       .getByTitle("Desligar microfone", { exact: true })
       .first()
       .waitFor({ state: "attached" });
-    await page.getByTitle("Sky Hotel", { exact: true }).click();
+    await page.getByTitle("Orbit Hotel", { exact: true }).click();
     await page.waitForSelector(".visit .walker");
     await page
       .getByTitle("Desligar microfone", { exact: true })

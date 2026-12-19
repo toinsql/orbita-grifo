@@ -51,6 +51,10 @@ async function prepare(key) {
     ...room(v.id, v.name, v.theme, v.mode),
     ...v,
   }));
+  if(snapshot.hub?.assetIds?.length){
+    const assets=await storage.loadMany(snapshot.hub.assetIds.map(id=>"asset-"+id));
+    snapshot.hub.assets=snapshot.hub.assetIds.map(id=>assets.find(a=>a.id===id)).filter(Boolean);
+  }
   await require("./links.cjs").restore(key.slice(6), snapshot.linkCodes);
   spaces.set(key, rows);
   saved.set(rows, snapshot.hub);
@@ -284,7 +288,7 @@ io.on("connection", (s) => {
       spaces.set(key, [
         room("cine", "Cine Club", 0),
         room("chill", "Call geral", 1, "normal"),
-        room("games", "Sky Hotel", 2, "hotel"),
+        room("games", "Orbit Hotel", 2, "hotel"),
       ]);
     space = spaces.get(key);
 

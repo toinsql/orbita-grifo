@@ -32,7 +32,7 @@ public class Cast extends Service {
     nm.createNotificationChannel(new NotificationChannel("screen","Tela compartilhada",NotificationManager.IMPORTANCE_DEFAULT));
     PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,Cast.class).putExtra("stop",true),PendingIntent.FLAG_IMMUTABLE);
     startForeground(5,new Notification.Builder(this,"screen").setSmallIcon(android.R.drawable.ic_menu_view)
-       .setContentTitle("Concord Sky • Compartilhando tela").setContentText(ticket[0]).setOngoing(true)
+       .setContentTitle("Orbit • Compartilhando tela").setContentText(ticket[0]).setOngoing(true)
        .addAction(new Notification.Action.Builder(null,"Parar",stop).build()).build());
     try{
       Intent data=i.getParcelableExtra("capture");
@@ -67,7 +67,7 @@ public class Cast extends Service {
     if(old!=null&&old.getWidth()==w&&old.getHeight()==h)return;
     reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,3);
     reader.setOnImageAvailableListener(this::capture,new Handler(worker.getLooper()));
-    if(display==null)display=projection.createVirtualDisplay("Concord Sky",w,h,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,main);
+    if(display==null)display=projection.createVirtualDisplay("Orbit",w,h,dpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,main);
     else{display.resize(w,h,dpi);display.setSurface(reader.getSurface());}
     if(old!=null)new Handler(worker.getLooper()).post(old::close);
   }

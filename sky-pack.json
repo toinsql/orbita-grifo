@@ -1,0 +1,86 @@
+[
+  {
+    "id": "sky_carinho_gif",
+    "name": "sky_carinho_gif",
+    "kind": "gif",
+    "pack": "Orbit",
+    "data": "/reactions/carinho.gif"
+  },
+  {
+    "id": "sky_carinho",
+    "name": "sky_carinho",
+    "kind": "sticker",
+    "pack": "Orbit",
+    "data": "/reactions/carinho.png"
+  },
+  {
+    "id": "sky_festa_gif",
+    "name": "sky_festa_gif",
+    "kind": "gif",
+    "pack": "Orbit",
+    "data": "/reactions/festa.gif"
+  },
+  {
+    "id": "sky_festa",
+    "name": "sky_festa",
+    "kind": "sticker",
+    "pack": "Orbit",
+    "data": "/reactions/festa.png"
+  },
+  {
+    "id": "sky_sono_gif",
+    "name": "sky_sono_gif",
+    "kind": "gif",
+    "pack": "Orbit",
+    "data": "/reactions/sono.gif"
+  },
+  {
+    "id": "sky_sono",
+    "name": "sky_sono",
+    "kind": "sticker",
+    "pack": "Orbit",
+    "data": "/reactions/sono.png"
+  },
+  {
+    "id": "sky_surpresa_gif",
+    "name": "sky_surpresa_gif",
+    "kind": "gif",
+    "pack": "Orbit",
+    "data": "/reactions/surpresa.gif"
+  },
+  {
+    "id": "sky_surpresa",
+    "name": "sky_surpresa",
+    "kind": "sticker",
+    "pack": "Orbit",
+    "data": "/reactions/surpresa.png"
+  },
+  {
+    "id": "sky_risada_gif",
+    "name": "sky_risada_gif",
+    "kind": "gif",
+    "pack": "Orbit",
+    "data": "/reactions/risada.gif"
+  },
+  {
+    "id": "sky_risada",
+    "name": "sky_risada",
+    "kind": "sticker",
+    "pack": "Orbit",
+    "data": "/reactions/risada.png"
+  },
+  {
+    "id": "sky_choro_gif",
+    "name": "sky_choro_gif",
+    "kind": "gif",
+    "pack": "Orbit",
+    "data": "/reactions/choro.gif"
+  },
+  {
+    "id": "sky_choro",
+    "name": "sky_choro",
+    "kind": "sticker",
+    "pack": "Orbit",
+    "data": "/reactions/choro.png"
+  }
+]

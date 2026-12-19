@@ -270,7 +270,7 @@ export function Deck({ deck, toast, me, admin }) {
     return () => window.removeEventListener("keydown", key);
   }, [big]);
   if (!d || (!open && !song)) return null;
-  const bot = video ? "Sky Vídeo" : "Sky Música";
+  const bot = video ? "Orbit Vídeo" : "Orbit Música";
   return (
     <>
       {open && (

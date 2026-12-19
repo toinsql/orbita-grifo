@@ -1,8 +1,10 @@
-# Concord Sky 4.0 · Prévia
+# Orbit 4.0 · Prévia
+
+Selecione o nome do servidor para acessar **Cargos e hierarquia**, permissões, moderação e **Emojis e figurinhas**. As opções disponíveis dependem do seu cargo. Use **Selecionar imagem** ou solte a imagem na área de envio. Ajuste o recorte e adicione o item ao pacote. No chat, digite dois-pontos e o início do nome para ver sugestões. A seta muda a seleção e Enter insere o emoji.
 
 Abra **Criar servidor**, digite o nome e escolha uma sala. Para convidar, selecione a validade e os usos. Confira o destino antes de aceitar. As salas trancadas exigem um convite de moderação. A edição Lite aceita links de sala no campo de convite. Se a abertura automática for impedida pelo sistema, use a página de prévia.
 
-No computador, visite **Sky Hotel** pela barra lateral sem encerrar a chamada. Clique no piso para andar. Na loja, receba sua recompensa, compre móveis e use o seletor de decoração. Use o botão com o nome da chamada para voltar. O saldo pertence ao servidor atual.
+No computador, visite **Orbit Hotel** pela barra lateral sem encerrar a chamada. Clique no piso para andar. Na loja, receba sua recompensa, compre móveis e use o seletor de decoração. Use o botão com o nome da chamada para voltar. O saldo pertence ao servidor atual.
 
 Acesse **Perfil** na página inicial para a conta. A sincronização de identidade depende da configuração do Supabase. Não apague os dados locais antes de verificar o vínculo. Para as configurações de áudio, use a engrenagem do servidor.
 

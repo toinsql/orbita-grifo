@@ -29,7 +29,7 @@ const groups = () => JSON.parse(localStorage.groups || "{}");
 const logo = (
   <div className="sky-brand">
     <img width="34" src="/planet.svg" alt="" />
-    Concord Sky
+    Orbit
   </div>
 );
 export function ask(text) {
@@ -304,7 +304,7 @@ function Preview({ path, close, inside }) {
           <div
             className="sky-destination"
             style={{
-              backgroundColor: info.banner || "#872836",
+              backgroundColor: info.banner || "#1c5678",
               ...(info.cover && {
                 backgroundImage:
                   "linear-gradient(90deg,#111123b8,#14132799),url(" +
@@ -376,7 +376,7 @@ function Preview({ path, close, inside }) {
           <>
             {!desktop && !legacy && (
               <a className="sky-cta" href={"concordsky:/" + path}>
-                Abrir no Concord Sky
+                Abrir no Orbit
               </a>
             )}
             <button disabled={busy} onClick={enter}>
@@ -615,7 +615,7 @@ function Home({ preview }) {
             <>
               <section className="sky-hero">
                 <div>
-                  <small>CONCORD SKY &nbsp; / &nbsp; 4.0</small>
+                  <small>ORBIT &nbsp; / &nbsp; 4.0</small>
                   <h1>Olá, {profile.name}!</h1>
                   <p>
                     Reúna sua turma para conversar, ouvir música ou ver um
@@ -636,9 +636,9 @@ function Home({ preview }) {
                 <svg aria-hidden="true" viewBox="0 0 330 245">
                   <defs>
                     <linearGradient id="orb" x2=".65" y2="1">
-                      <stop stopColor="#ffd9cd" />
-                      <stop offset=".44" stopColor="#f4354c" />
-                      <stop offset="1" stopColor="#821828" />
+                      <stop stopColor="#e4fcff" />
+                      <stop offset=".44" stopColor="#68ceff" />
+                      <stop offset="1" stopColor="#1968b2" />
                     </linearGradient>
                   </defs>
                   <g transform="rotate(-24 165 120)">
@@ -647,7 +647,7 @@ function Home({ preview }) {
                       cy="124"
                       rx="159"
                       ry="44"
-                      stroke="#ff9fa4"
+                      stroke="#8bdfff"
                       strokeWidth="3"
                       fill="none"
                     />
@@ -658,7 +658,7 @@ function Home({ preview }) {
                       stroke="#cfdeff"
                       strokeWidth="7"
                     />
-                    <circle cx="50" cy="151" r="12" fill="#fcbea4" />
+                    <circle cx="50" cy="151" r="12" fill="#cbfaff" />
                   </g>
                   {[
                     [45, 63],
@@ -685,7 +685,7 @@ function Home({ preview }) {
                     () => location.assign("/?direta"),
                   ],
                   [Users, "Amigos", "Conversas e pedidos", () => T(1)],
-                  [Hotel, "Sky Hotel", "Visitar quartos", () => T(3)],
+                  [Hotel, "Orbit Hotel", "Visitar quartos", () => T(3)],
                 ].map(([Icon, name, sub, action]) => (
                   <button key={name} onClick={action}>
                     <Icon />
@@ -718,7 +718,7 @@ function Home({ preview }) {
                     "Seus servidores",
                     "Amigos e mensagens",
                     "Servidores",
-                    "Sky Hotel",
+                    "Orbit Hotel",
                   ][tab]
                 }
               </h2>

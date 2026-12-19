@@ -9,8 +9,8 @@ BEGIN
  BEGIN
   BLOCK "040904B0"
   BEGIN
-    VALUE "FileDescription", "Concord Sky Desktop"
-    VALUE "ProductName", "Concord Sky"
+    VALUE "FileDescription", "Orbit Desktop"
+    VALUE "ProductName", "Orbit"
     VALUE "OriginalFilename", "Orbita.exe"
     VALUE "FileVersion", "4.0.1"
     VALUE "ProductVersion", "4.0.1"

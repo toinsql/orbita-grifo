@@ -1,6 +1,6 @@
 Unicode True
 RequestExecutionLevel user
-Name "Concord Sky"
+Name "Orbit"
 OutFile "Orbita-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Orbita"
 Icon "icon.ico"
@@ -16,25 +16,27 @@ SetCompressor /SOLID zlib
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "PortugueseBR"
-Section "Concord Sky"
+Section "Orbit"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File /r "Orbita\*"
-  WriteRegStr HKCU "Software\Classes\concordsky" "" "URL:Concord Sky"
+  WriteRegStr HKCU "Software\Classes\concordsky" "" "URL:Orbit"
   WriteRegStr HKCU "Software\Classes\concordsky" "URL Protocol" ""
   WriteRegStr HKCU "Software\Classes\concordsky\shell\open\command" "" '"$INSTDIR\Orbita.exe" "%1"'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Concord Sky.lnk" "$INSTDIR\Orbita.exe"
-  CreateShortcut "$DESKTOP\Concord Sky.lnk" "$INSTDIR\Orbita.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayName" "Concord Sky"
+  Delete "$SMPROGRAMS\Concord Sky.lnk"
+  Delete "$DESKTOP\Concord Sky.lnk"
+  CreateShortcut "$SMPROGRAMS\Orbit.lnk" "$INSTDIR\Orbita.exe"
+  CreateShortcut "$DESKTOP\Orbit.lnk" "$INSTDIR\Orbita.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayName" "Orbit"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayIcon" "$INSTDIR\Orbita.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayVersion" "4.0.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current
-  Delete "$SMPROGRAMS\Concord Sky.lnk"
-  Delete "$DESKTOP\Concord Sky.lnk"
+  Delete "$SMPROGRAMS\Orbit.lnk"
+  Delete "$DESKTOP\Orbit.lnk"
   ReadRegStr $0 HKCU "Software\Classes\concordsky\shell\open\command" ""
   StrCmp $0 '"$INSTDIR\Orbita.exe" "%1"' 0 +2
   DeleteRegKey HKCU "Software\Classes\concordsky"

@@ -1,3 +1,9 @@
+# Orbit · Em desenvolvimento
+
+- Nova identidade em azul-claro no aplicativo, no ícone e nos downloads. Identificadores e protocolo de convites preservados para compatibilidade.
+- Administração de servidores com hierarquia, permissões, pastas, saída, transferência e exclusão com confirmação.
+- Seletor de mídia com busca em português, favoritos, recentes, figurinhas, GIFs e pacotes do servidor. Área de imagens com prévia, recorte e arraste.
+
 # Concord Sky 4.0.1 · Prévia 2
 
 - Ícone, banner e descrição editáveis por administradores. Os convites mostram o servidor, o destino, o remetente, a validade e os usos restantes.
