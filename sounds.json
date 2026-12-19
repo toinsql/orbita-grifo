@@ -1,0 +1,82 @@
+[
+  {
+    "id": "roll",
+    "name": "Rufar de bateria",
+    "category": "Bateria"
+  },
+  {
+    "id": "sting",
+    "name": "Ba dum tss",
+    "category": "Bateria"
+  },
+  {
+    "id": "cricket",
+    "name": "Grilos",
+    "category": "Animais"
+  },
+  {
+    "id": "clap",
+    "name": "Aplausos",
+    "category": "Plateia"
+  },
+  {
+    "id": "laugh",
+    "name": "Risada",
+    "category": "Plateia"
+  },
+  {
+    "id": "boo",
+    "name": "Vaias",
+    "category": "Plateia"
+  },
+  {
+    "id": "horn",
+    "name": "Buzina",
+    "category": "Memes"
+  },
+  {
+    "id": "harp",
+    "name": "Suspense",
+    "category": "Vinhetas"
+  },
+  {
+    "id": "win",
+    "name": "Vitória",
+    "category": "Vinhetas"
+  },
+  {
+    "id": "lose",
+    "name": "Derrota",
+    "category": "Vinhetas"
+  },
+  {
+    "id": "oops",
+    "name": "Erro",
+    "category": "Memes"
+  },
+  {
+    "id": "boom",
+    "name": "Explosão",
+    "category": "Ação"
+  },
+  {
+    "id": "laser",
+    "name": "Raio laser",
+    "category": "Desenhos"
+  },
+  {
+    "id": "jump",
+    "name": "Superpulo",
+    "category": "Desenhos"
+  },
+  {
+    "id": "coins",
+    "name": "Moedas",
+    "category": "Jogos"
+  },
+  {
+    "id": "dice",
+    "name": "Dados",
+    "category": "Jogos"
+  }
+]

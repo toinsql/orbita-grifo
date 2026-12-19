@@ -45,7 +45,7 @@ async function stop() {
 }
 async function boot() {
   await stop();
-  for (const file of ["server", "links", "community", "persistence"])
+  for (const file of ["server", "links", "community", "persistence", "board"])
     delete require.cache[require.resolve("./" + file + ".cjs")];
   server = require("./server.cjs");
   server.listen(0, "127.0.0.1");
@@ -166,8 +166,22 @@ try {
     text: ":estrela:",
   });
   assert.match((await wait(stranger, "errorMsg"))[0], /permissão/);
+  const incoming = wait(a, "cue");
   stranger.emit("thread:write", { op: "send", id: "geral", text: ":estrela:" });
+
   await wait(stranger, "thread:changed");
+  assert.equal((await incoming)[0], "message");
+  const board = (s, op, ...args) =>
+    s.timeout(3000).emitWithAck("board:" + op, ...args);
+  const clip = {
+    op: "add",
+    name: "Som",
+    pcm: Buffer.alloc(128000).toString("base64"),
+  };
+  await delay(1200);
+  assert((await board(stranger, "edit", clip)).error);
+  assert((await board(a, "edit", { ...clip, pcm: "bad" })).error);
+  assert((await board(a, "edit", clip)).ok);
   a.emit("links:revoke", channel.code);
   await wait(a, "links:revoked");
   await delay(1900);
@@ -180,6 +194,27 @@ try {
     second = await connect(identity);
   const assets = await first.timeout(3000).emitWithAck("server:assets");
   assert.deepEqual(assets, [sticker]);
+  assert((await board(host, "edit", { op: "delay", delay: 0 })).error);
+  assert((await board(host, "edit", { op: "delay", delay: 7 })).ok);
+  assert.equal((await board(first, "list")).delay, 7);
+  const [sample] = (await board(first, "list")).items;
+  assert.equal(await board(first, "sample", sample.id), clip.pcm);
+  for (const [s, id] of [
+    [first, "cine"],
+    [second, "cine"],
+    [host, "chill"],
+  ]) {
+    s.emit("join", id);
+    await wait(s, "state");
+  }
+  let leakedSound = false;
+  host.on("board:played", () => (leakedSound = true));
+  assert((await board(first, "play", "/bad")).error);
+  assert((await board(first, "play", sample.id)).ok);
+  assert.match((await board(second, "play", "roll")).error, /Aguarde [67] s/);
+  await delay(150);
+  assert(!leakedSound);
+  for (const s of [first, second, host]) s.emit("leave");
   first.emit("thread:read", "geral");
   const [, history] = await wait(first, "thread:history");
   assert.deepEqual(history.at(-1).bindings, [sticker.id]);

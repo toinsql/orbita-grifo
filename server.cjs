@@ -51,6 +51,10 @@ async function prepare(key) {
     ...room(v.id, v.name, v.theme, v.mode),
     ...v,
   }));
+  if(snapshot.hub?.soundIds?.length){
+    const audio=await storage.loadMany(snapshot.hub.soundIds.map(id=>"asset-"+id));
+    snapshot.hub.sounds=audio.filter(a=>a?.pcm&&snapshot.hub.soundIds.includes(a.id));
+  }
   if(snapshot.hub?.assetIds?.length){
     const assets=await storage.loadMany(snapshot.hub.assetIds.map(id=>"asset-"+id));
     snapshot.hub.assets=snapshot.hub.assetIds.map(id=>assets.find(a=>a.id===id)).filter(Boolean);

@@ -78,3 +78,11 @@ Toque em **Compartilhar tela** e confirme a captura pelo Android. Prefira um ún
 A interface usa componentes nativos do Android. A mídia entre o celular e os demais participantes sempre passa pelo servidor, sem criptografia de ponta a ponta. O telão recebido do PC fica limitado a cerca de 960 pixels de largura e 7 fps. A supressão de ruído depende do aparelho.
 
 Toque no vídeo para abrir o app oficial do YouTube na posição indicada pela sala. O player externo segue de forma independente.
+
+## Resenha
+
+Em uma sala, clique no rosto sorridente. O botão de fones toca uma prévia só para você. Clique no nome do som para enviar à sala. A estrela guarda o som em Favoritos. A aba Brincadeiras reúne as reações, o sorteio e o jogo de pedra, papel ou tesoura.
+
+Em Preferências, escolha os avisos do aplicativo, silencie efeitos de outras pessoas ou associe um número a um som. Use Alt + Shift e o número com o Orbit em foco, fora de um campo de texto. Os atalhos e favoritos ficam neste dispositivo.
+
+Em Gerenciar, a moderação pode ajustar o intervalo entre envios ou selecionar um áudio autorizado de até 4 MB e 4 segundos. Confira a prévia e o nome antes de clicar em Adicionar. Os sons ficam disponíveis para os membros desse servidor.

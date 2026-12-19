@@ -1,3 +1,5 @@
+import {effect} from "./effects";
+import { Board } from "./Board";
 import { Human } from "./Human";
 import React, { useState, useEffect, useRef } from "react";
 import { socket, local, track } from "./call";
@@ -40,35 +42,6 @@ const icons = [
   "🔔",
   "🎲",
 ];
-let context;
-function sound(i) {
-  if (localStorage.fx === "off" || i < 8) return;
-  const c = (context ??= new AudioContext());
-  c.resume().catch(() => {});
-  const melody = [
-    [155, 104, 74, 320],
-    [2350, 2640, 2350, 2640],
-    [332, 244, 162],
-    [523, 659, 784, 1046],
-    [440, 587, 880],
-  ][i - 8];
-  melody.forEach((hz, j) => {
-    const gain = c.createGain(),
-      tone = c.createOscillator(),
-      t = c.currentTime + j * 0.09;
-    tone.type = i === 10 ? "triangle" : "sine";
-    tone.frequency.value = hz;
-    tone.connect(gain);
-    gain.connect(c.destination);
-    gain.gain.setValueAtTime(
-      Math.max(0.0001, (0.12 * Number(localStorage.fxGain ?? 45)) / 100),
-      t,
-    );
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
-    tone.start(t);
-    tone.stop(t + 0.25);
-  });
-}
 export function Lounge({
   deck,
   room,
@@ -80,7 +53,6 @@ export function Lounge({
   connection: socket = defaultConnection,
 }) {
   const [popup, toggle] = useState(""),
-    [fx, set] = useState(localStorage.fx !== "off"),
     [dms, messages] = useState([]),
     [to, select] = useState(""),
     [text, type] = useState(""),
@@ -105,7 +77,7 @@ export function Lounge({
       }
     };
     const react = (id, i, name) => {
-      sound(i);
+      if (i === 12) effect("notification");
       toast(
         icons[i] +
           " " +
@@ -192,132 +164,112 @@ export function Lounge({
         <MessageCircle />
         {unread && "•"}
       </button>
-      {popup && (
+      <Board
+        socket={socket}
+        open={popup === "fun"}
+        close={() => toggle("")}
+        roomId={room.id}
+      >
+        <div className="reactions">
+          {icons.map(
+            (v, i) =>
+              (i < 8 || i === 12) && (
+                <button
+                  key={v}
+                  title={
+                    [
+                      "Rir",
+                      "Amor",
+                      "Fogo",
+                      "Festa",
+                      "Chorar",
+                      "Dançar",
+                      "Palmas",
+                      "Estrela",
+                      "Bateria",
+                      "Grilo",
+                      "Erro",
+                      "Sino",
+                      "Sortear alguém",
+                    ][i]
+                  }
+                  onClick={() => {
+                    socket.emit("reaction", i);
+                  }}
+                >
+                  {v}
+                </button>
+              ),
+          )}
+        </div>
+        <strong>Pedra, papel ou tesoura</strong>
+        <div className="reactions">
+          {["✊", "✋", "✌️"].map((v, i) => (
+            <button key={v} onClick={() => socket.emit("rps", i)}>
+              {v}
+            </button>
+          ))}
+        </div>
+      </Board>
+      {popup === "dm" && (
         <div className="fly">
           <button className="close-fly" onClick={() => toggle("")}>
             ×
           </button>
-          {popup === "fun" ? (
+          <strong>Privado na sala</strong>
+          <p>
+            Conversa temporária via servidor. Identidades de convidados não
+            verificadas.
+          </p>
+          {target ? (
             <>
-              <strong>Resenha</strong>
-              <div className="reactions">
-                {icons.map((v, i) => (
-                  <button
-                    key={v}
-                    title={
-                      [
-                        "Rir",
-                        "Amor",
-                        "Fogo",
-                        "Festa",
-                        "Chorar",
-                        "Dançar",
-                        "Palmas",
-                        "Estrela",
-                        "Bateria",
-                        "Grilo",
-                        "Erro",
-                        "Sino",
-                        "Sortear alguém",
-                      ][i]
-                    }
-                    onClick={() => {
-                      context ??= new AudioContext();
-                      context.resume();
-                      socket.emit("reaction", i);
-                    }}
-                  >
-                    {v}
-                  </button>
-                ))}
-              </div>
-              <strong>Pedra, papel ou tesoura</strong>
-              <div className="reactions">
-                {["✊", "✋", "✌️"].map((v, i) => (
-                  <button key={v} onClick={() => socket.emit("rps", i)}>
-                    {v}
-                  </button>
-                ))}
-              </div>
-              <button
-                onClick={() => {
-                  localStorage.fx = fx ? "off" : "on";
-                  set(!fx);
+              <select
+                aria-label="Destinatário"
+                value={target.id}
+                onChange={(e) => {
+                  select(e.target.value);
+                  type("");
                 }}
               >
-                <Music2 /> Efeitos {fx ? "ligados" : "desligados"}
-              </button>
-              <label>
-                Volume dos efeitos{" "}
+                {members.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {p.seat + 1}
+                  </option>
+                ))}
+              </select>
+              <div className="dm-log">
+                {dms
+                  .filter((m) => [m.from, m.to].includes(target.id))
+                  .slice()
+                  .reverse()
+                  .map((m, i) => (
+                    <p key={i}>
+                      <strong>{m.from === socket.id ? "Você" : m.name}</strong>{" "}
+                      {m.text}
+                    </p>
+                  ))}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (text.trim()) {
+                    socket.emit("whisper", target.id, text);
+                    type("");
+                  }
+                }}
+              >
                 <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  defaultValue={localStorage.fxGain ?? 45}
-                  onChange={(e) => (localStorage.fxGain = e.target.value)}
+                  required
+                  placeholder="Mensagem particular"
+                  maxLength={800}
+                  value={text}
+                  onChange={(e) => type(e.target.value)}
                 />
-              </label>
+                <button>Enviar</button>
+              </form>
             </>
           ) : (
-            <>
-              <strong>Privado na sala</strong>
-              <p>
-                Conversa temporária via servidor. Identidades de convidados não
-                verificadas.
-              </p>
-              {target ? (
-                <>
-                  <select
-                    aria-label="Destinatário"
-                    value={target.id}
-                    onChange={(e) => {
-                      select(e.target.value);
-                      type("");
-                    }}
-                  >
-                    {members.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} · {p.seat + 1}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="dm-log">
-                    {dms
-                      .filter((m) => [m.from, m.to].includes(target.id))
-                      .slice()
-                      .reverse()
-                      .map((m, i) => (
-                        <p key={i}>
-                          <strong>
-                            {m.from === socket.id ? "Você" : m.name}
-                          </strong>{" "}
-                          {m.text}
-                        </p>
-                      ))}
-                  </div>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (text.trim()) {
-                        socket.emit("whisper", target.id, text);
-                        type("");
-                      }
-                    }}
-                  >
-                    <input
-                      required
-                      placeholder="Mensagem particular"
-                      maxLength={800}
-                      value={text}
-                      onChange={(e) => type(e.target.value)}
-                    />
-                    <button>Enviar</button>
-                  </form>
-                </>
-              ) : (
-                <p>Convide alguém para conversar.</p>
-              )}
-            </>
+            <p>Convide alguém para conversar.</p>
           )}
         </div>
       )}

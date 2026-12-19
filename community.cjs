@@ -28,6 +28,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
       name: "Turma do Orbit",
       appearance: saved?.appearance || {},
       assets: saved?.assets||[],
+      sounds:saved?.sounds||[],soundDelay:saved?.soundDelay??3,lastSound:new Map(),
       users: new Map(),
       connections: new Map(),
       threads: new Map(),
@@ -216,12 +217,14 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
     if (w.day >= day) return;
     w.day = day;
     transact("Recompensa diária", 20);
+    s.emit("cue","achievement");
   });
   s.on("wallet:buy", (id) => {
     if (!permit(3) || !Number.isInteger(id) || id < 1 || id > 5) return;
     const w = wallet();
     if (w.balance < prices[id - 1]) return fail("Saldo insuficiente.");
     w.items[id - 1]++;
+    s.emit("cue","purchase");
     transact(
       ["Planta", "Poltrona", "Mesa", "Som", "Luminária"][id - 1],
       -prices[id - 1],
@@ -391,7 +394,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
         if (!other || uid === v.to || block(uid, v.to) || block(v.to, uid))
           return;
         const req = g.friends.get(pair);
-        if (!req) g.friends.set(pair, uid);
+        if (!req) {g.friends.set(pair, uid);tell(v.to,"cue","friend");}
         else if (req === v.to) g.friends.set(pair, "ok");
         else g.friends.delete(pair);
         break;
@@ -550,6 +553,12 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
         poll: poll.length >= 2 ? { options: poll, votes: {} } : undefined,
       };
       t.messages.push(message);
+      for(const c of g.connections.values()){
+        if(c.uid===uid||!visible(t,c.uid)||block(c.uid,uid)||block(uid,c.uid))continue;
+        const name=g.users.get(c.uid)?.name;
+        const mentioned=quote?.uid===c.uid||(name&&body.toLowerCase().includes("@"+name.toLowerCase()));
+        c.s.emit("cue",mentioned?"mention":"message");
+      }
       while (
         t.messages.length > 100 ||
         t.messages.reduce((sum, x) => sum + (x.file?.data?.length || 0), 0) >
@@ -609,6 +618,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
       reports:g.reports,
       audit: g.audit,
       sharedProfiles: [...g.sharedProfiles],
+      soundIds:g.sounds.map(a=>a.id),soundDelay:g.soundDelay,
       assetIds:g.assets.map(a=>a.id),
       appearance: g.appearance,
       users: [...g.users]
@@ -647,7 +657,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
       return uid===g.owner && value?.confirm===g.name && value?.group===s.data.group;
     },
     discardFiles(){
-      for(const asset of g.assets)require("./persistence.cjs").save("asset-"+asset.id,()=>({deleted:true}));
+      for(const asset of [...g.assets,...g.sounds])require("./persistence.cjs").save("asset-"+asset.id,()=>({deleted:true}));
       for(const t of g.threads.values())for(const m of t.messages)
         if(m.file?.key)uploads.discard(m.file.key);
     },
@@ -731,6 +741,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
         )
           return "#" + t.name;
     },
+    playSound:require("./board.cjs")({g,s,uid,admin,muted,block,permit,persist,log}),
     snapshot,
     sync,
     admin,

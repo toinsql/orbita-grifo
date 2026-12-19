@@ -326,9 +326,10 @@ function App() {
     const prev = soundState.current;
     soundState.current = room;
     if (!room) return;
-    if (prev?.id !== room.id || Object.keys(prev.people).length < people.length)
-      effect("enter");
-    else if (Object.keys(prev.people).length > people.length) effect("leave");
+    if (prev?.id !== room.id) effect("enter");
+    else if(Object.keys(prev.people).length < people.length)effect("join");
+    else if (Object.keys(prev.people).length > people.length) effect("part");
+    else if (!room.media && prev.media) effect("stopShare");
     else if (room.media && !prev.media) effect("share");
     else if (
       room.chat.at(-1)?.time !== prev.chat.at(-1)?.time &&

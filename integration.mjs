@@ -16,6 +16,7 @@ try {
     : [
         "test",
         "lounge-test",
+        "soundboard-ui-test",
         "mobile-test",
         "stage-test",
         "deck-ui-test",

@@ -23,10 +23,13 @@ fn main() {
             .expect("Execute npm run build primeiro")
             .map(|e| e.unwrap().path()),
     );
+    files.extend(fs::read_dir(root.join("sounds")).expect("Execute npm run build primeiro").map(|e| e.unwrap().path()));
     let mut code =
         String::from("fn assets(path:&str)->Option<(&'static str,&'static [u8])>{match path{");
     for f in files {
         let mime = match f.extension().unwrap().to_str().unwrap() {
+            "mp3" => "audio/mpeg",
+            "txt" => "text/plain; charset=utf-8",
             "js" => "text/javascript",
             "css" => "text/css",
             "woff2" => "font/woff2",

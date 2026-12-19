@@ -97,7 +97,16 @@ module.exports = function extras(io, s, get) {
     get().persist();
     update();
   });
+  s.on("board:play",(id,ack)=>{
+    const {hub,room}=get();
+    if(typeof ack==="function")ack(hub?.playSound(room,id)||{error:"Entre na sala."});
+  });
   s.on("reaction", (v) => {
+    if(Number.isInteger(v)&&v>=8&&v<12){
+      const {hub,room}=get();
+      hub?.playSound(room,["roll","cricket","oops","win"][v-8]);
+      return;
+    }
     const { room, channel } = get();
     if (!room || !index(v, 13) || limit("fun", 1200)) return;
     io.to(channel()).emit(
