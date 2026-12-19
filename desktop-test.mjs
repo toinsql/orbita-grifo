@@ -12,7 +12,7 @@ const server = spawn(path.join(dir, "Orbita.exe"), ["--test-server"], {
   env: { ...process.env, SKY_TEST_SESSION: session },
   windowsHide: true,
 });
-let app, client, keepAlive;
+let app, client, keepAlive, peerBrowser;
 const live = process.argv.includes("--public");
 const music = process.argv.includes("--music");
 let group,
@@ -172,6 +172,59 @@ try {
     assert.equal(await page.locator("video").count(), 0);
     if (music) {
       page.setDefaultTimeout(80000);
+      let listener;
+      if (process.argv.includes("--peer")) {
+        const { chromium } = await import("playwright");
+        peerBrowser = await chromium.launch({
+          executablePath: process.env.CHROMIUM,
+        });
+        listener = await peerBrowser.newPage({
+          viewport: { width: 390, height: 844 },
+        });
+        await listener.goto(
+          "https://orbita-grifo.onrender.com/?grupo=" + group,
+        );
+        await listener.locator(".lobby").getByText("Call geral").click();
+        await listener.waitForSelector(".tiles");
+        await listener.evaluate(() => {
+          const ctx = new AudioContext();
+          navigator.mediaDevices.getUserMedia = async () => {
+            await ctx.resume();
+            const signal = ctx.createOscillator(),
+              dest = ctx.createMediaStreamDestination();
+            const gain = ctx.createGain();
+            gain.gain.value = 0.05;
+            signal.connect(gain).connect(dest);
+            signal.start();
+            return dest.stream;
+          };
+        });
+        await listener.getByTitle("Ligar microfone").click();
+        await page.waitForFunction(() => {
+          const input = [...document.querySelectorAll("audio")].find(
+            (a) => a.srcObject && !a.paused && !a.muted,
+          );
+          if (!input) return false;
+          if (!window.meter) {
+            const ctx = new AudioContext();
+            window.meter = ctx.createAnalyser();
+            ctx.createMediaStreamSource(input.srcObject).connect(window.meter);
+          }
+          const bins = new Float32Array(window.meter.frequencyBinCount);
+          window.meter.getFloatFrequencyData(bins);
+          const peak = Math.max(...bins);
+          return (
+            peak > -55 &&
+            Math.abs(
+              (bins.indexOf(peak) * window.meter.context.sampleRate) /
+                window.meter.fftSize -
+                440,
+            ) < 20
+          );
+        });
+        console.log("Desktop received web microphone tone");
+        await listener.getByTitle("Desligar microfone").click();
+      }
       await page.getByTitle("Bots de música e vídeo").click();
       await page.getByTitle("Bot de música").click();
       await page.locator(".local-media-help").waitFor();
@@ -202,6 +255,22 @@ try {
         await page.locator(".sky-deck").innerText(),
       );
       assert.ok(await track.evaluate((a) => a.duration > 200 && !a.muted));
+      if (listener) {
+        await listener.waitForFunction(() =>
+          [...document.querySelectorAll("audio")].some(
+            (a) =>
+              a.duration > 200 &&
+              !a.muted &&
+              !a.paused &&
+              a.currentTime > 2 &&
+              a.webkitAudioDecodedByteCount > 0,
+          ),
+        );
+        assert.equal(await listener.locator("iframe,video").count(), 0);
+        console.log(
+          "Web guest decoded shared full-length audio without a video or iframe",
+        );
+      }
       console.log("Desktop: native music resolved and playing without video");
     }
     console.log(
@@ -211,6 +280,7 @@ try {
   console.log("Desktop: cold launch, cancel, second instance and preview OK");
 } finally {
   clearInterval(keepAlive);
+  await peerBrowser?.close();
   client?.disconnect();
   await app?.close();
   server.kill();

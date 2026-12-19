@@ -77,7 +77,7 @@ async function run(dir, write) {
     assert.equal(new URL(page.url()).origin, url.origin);
     assert.equal(
       await page.evaluate(() => typeof window.orbitaDesktop?.music),
-      write ? "undefined" : "function",
+      write && !process.argv.includes("--previous-music") ? "undefined" : "function",
     );
     assert.equal(
       path.resolve(await app.evaluate(({ app }) => app.getPath("userData"))),
