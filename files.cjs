@@ -78,18 +78,16 @@ function routes(app) {
     req.setTimeout(45000, () => req.destroy());
     try {
       await pipeline(req, fs.createWriteStream(location, { flags: "wx" }));
-      const header = Buffer.alloc(3);
+      const header = Buffer.alloc(12);
       const fd = await fs.promises.open(location, "r");
       try {
-        await fd.read(header, 0, 3, 0);
+        await fd.read(header, 0, 12, 0);
       } finally {
         await fd.close();
       }
-      if (!(
-        header.toString() === "ID3" ||
-        (header[0] === 255 && (header[1] & 230) === 226)
-      ))
-        throw Error();
+      if(header.toString("ascii",4,8)==="ftyp"&&["M4A ","isom","mp42","dash","iso5"].includes(header.toString("ascii",8,12)))
+        files.get(id).type="audio/mp4";
+      else if(header.toString("ascii",0,3)!=="ID3"&&!(header[0]===255&&(header[1]&230)===226))throw Error();
       setTimeout(() => {
         if (!files.get(id)?.queued) discard(id);
       }, 60000).unref();
@@ -102,7 +100,7 @@ function routes(app) {
   app.get("/api/audio/:id", (req, res) => {
     const f = files.get(req.params.id);
     if (!f?.queued) return res.sendStatus(404);
-    res.type("audio/mpeg").sendFile(f.path);
+    res.type(f.type||"audio/mpeg").sendFile(f.path);
   });
 }
 function accept(s, room, id) {

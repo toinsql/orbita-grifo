@@ -24,6 +24,7 @@ async function resolve(key, args, ttl) {
       "--no-js-runtimes",
       "--no-remote-components",
       "--no-warnings",
+      "--no-progress",
       "--no-playlist",
       "--socket-timeout",
       "7",
@@ -38,7 +39,7 @@ async function resolve(key, args, ttl) {
     ],
     {
       windowsHide: true,
-      timeout: 17000,
+      timeout: 26000,
       maxBuffer: 300000,
       env: {
         PATH: process.env.PATH,
@@ -66,7 +67,8 @@ async function resolve(key, args, ttl) {
           : e.killed
             ? "timeout"
             : String(e.code);
-      console.warn("Public music request failed", reason);
+      const detail = /requested format|no formats|HTTP Error \d+|IP address|timeout|timed out|certificate|unable to download|not available|challenge|429|configuration|confirm your age|private video|no video formats|blocked|geo.restricted|not a bot/i.exec(e.stderr)?.[0]||"unknown";
+      console.warn("Public music request failed", reason,detail);
       throw Error(reason);
     })
     .finally(() => jobs.delete(key));
@@ -178,4 +180,4 @@ function routes(app) {
     }
   });
 }
-module.exports = { search, register, routes };
+module.exports = { search, register, routes, audio };

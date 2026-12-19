@@ -106,7 +106,7 @@ export function SearchMusic({ send, done }) {
       timer = setTimeout(() => {
         B(false);
         R({ error: "Busca demorou demais. Tente pelo nome." });
-      }, 19000);
+      }, 31000);
     };
     socket.on("music:results", receive);
     timerStart.current = start;
