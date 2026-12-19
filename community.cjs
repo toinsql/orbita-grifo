@@ -26,6 +26,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
     g = {
       owner: uid,
       name: "Turma do Sky",
+      appearance: saved?.appearance || {},
       users: new Map(),
       connections: new Map(),
       threads: new Map(),
@@ -34,6 +35,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
       friends: new Map(),
       bans: new Set(),
       wallets: new Map(saved?.wallets || []),
+      sharedProfiles: new Set(saved?.sharedProfiles || []),
       tickets: new Map(),
       roles: [],
       reports: [],
@@ -209,6 +211,30 @@ function connect(io, s, space, profile, identity, saved, persist) {
       ["Planta", "Poltrona", "Mesa", "Som", "Luminária"][id - 1],
       -prices[id - 1],
     );
+  });
+  s.emit("community:appearance", g.appearance);
+  s.on("community:appearance", (v, ack) => {
+    if (typeof ack !== "function") return;
+    if (!admin() || !permit(4))
+      return ack({ error: "Sem permissão ou muitas alterações seguidas." });
+    const jpeg = (value, max) =>
+      value === "" ||
+      (typeof value === "string" &&
+        value.length < max &&
+        /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(value));
+    if (!v || !jpeg(v.icon, 12000) || !jpeg(v.banner, 48000))
+      return ack({ error: "Confira o formato e o tamanho das imagens." });
+    g.appearance = {
+      icon: v.icon,
+      banner: v.banner,
+      description: clean(v.description, 180),
+    };
+    log("Atualizou o ícone, o banner e a descrição do servidor");
+    for (const c of g.connections.values())
+      c.s.emit("community:appearance", g.appearance);
+    broadcast();
+    persist();
+    ack({ ok: true });
   });
   s.on("community:action", (v = {}) => {
     if (!v || !permit(2)) return;
@@ -471,9 +497,12 @@ function connect(io, s, space, profile, identity, saved, persist) {
       owner: g.owner,
       roles: g.roles,
       audit: g.audit,
+      sharedProfiles: [...g.sharedProfiles],
+      appearance: g.appearance,
       users: [...g.users]
         .filter(
           ([id, p]) =>
+            g.sharedProfiles.has(id) ||
             g.blocked.has(id) ||
             id === g.owner ||
             p.role !== "Membro" ||
@@ -542,6 +571,9 @@ function connect(io, s, space, profile, identity, saved, persist) {
       balance();
       return true;
     },
+    shareProfile() {
+      g.sharedProfiles.add(uid);
+    },
     threadFor(mid) {
       return [...g.threads.values()].find(
         (t) => !t.members && t.messages.some((m) => m.mid === mid),
@@ -566,4 +598,17 @@ function connect(io, s, space, profile, identity, saved, persist) {
     log,
   };
 }
+// Lookup must also work before the first member has reconnected.
+connect.inspect = (space, saved) => {
+  const live = communities.get(space);
+  if (live) return live;
+  if (saved)
+    return {
+      name: saved.name,
+      appearance: saved.appearance,
+      threads: new Map(saved.threads),
+      users: new Map(saved.users),
+      bans: new Set(saved.bans),
+    };
+};
 module.exports = connect;

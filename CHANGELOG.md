@@ -1,4 +1,15 @@
-# Concord Sky 4.0 · Prévia
+# Concord Sky 4.0.1 · Prévia 2
+
+- Ícone, banner e descrição editáveis por administradores. Os convites mostram o servidor, o destino, o remetente, a validade e os usos restantes.
+- Abertura de canais, perfis, mensagens e visitas ao Hotel no mesmo servidor sem interromper a chamada em andamento. Trocas de conexão com confirmação na web e no desktop completo.
+- A prévia consulta os dados atuais. Convites para mensagens removidas ficam indisponíveis. Perfis compartilhados funcionam offline.
+- Índice de convites com recuperação após reinício em servidores com armazenamento configurado. O teste de persistência usa uma API de armazenamento local em memória.
+- No código Android, links direcionam ao perfil ou à mensagem e preservam chamadas compatíveis. A nova compilação ainda não tem a assinatura original.
+- Windows completo e Linux x64 em 4.0.1. A edição Lite continua em 4.0.0. Os instaladores Windows não têm assinatura de editor. O Linux foi compilado sem execução nativa.
+
+[Aplicativo web](https://orbita-grifo.onrender.com/) · [Captura do convite](https://github.com/toinsql/orbita-grifo/blob/main/docs/screens/invite.png) · [Testes e limitações](https://github.com/toinsql/orbita-grifo/blob/main/PROGRESS.md)
+
+## Concord Sky 4.0 · Prévia 1
 
 - Início sem chamada automática na web e no desktop completo. O Android abre um menu inicial. Nova navegação móvel na versão web.
 - Links de convite com prévia, QR Code, duração, limite de uso e revogação. O aplicativo completo recebe o protocolo concordsky. A edição Lite aceita colar o link de sala no campo existente.

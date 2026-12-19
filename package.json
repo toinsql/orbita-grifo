@@ -1,12 +1,13 @@
 {
   "name": "orbita",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "",
   "main": "server.cjs",
   "scripts": {
-    "test": "node room-test.mjs && node deck-test.mjs && node sky-test.mjs",
+    "test": "node room-test.mjs && node deck-test.mjs && node links-test.mjs && node sky-test.mjs",
     "test:integration": "node integration.mjs",
-    "build": "vite build && node downloads.mjs",
+    "build": "vite build",
+    "postbuild": "node downloads.mjs",
     "start": "node server.cjs"
   },
   "keywords": [],

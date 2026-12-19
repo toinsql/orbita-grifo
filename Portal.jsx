@@ -19,6 +19,7 @@ import {
   Share2,
   Check,
 } from "lucide-react";
+import { version } from "./package.json";
 import { QRCodeSVG } from "qrcode.react";
 import { origin, desktop, parseInvite } from "./clients";
 import { socket } from "./call";
@@ -105,7 +106,13 @@ export function Invite({ room, toast, kind = "invite", target }) {
             <button
               type="button"
               onClick={() =>
-                L(origin + "/?grupo=" + localStorage.group + "&sala=" + room.id)
+                L(
+                  origin +
+                    "/?grupo=" +
+                    new URLSearchParams(location.search).get("grupo") +
+                    "&sala=" +
+                    room.id,
+                )
               }
             >
               Gerar link clássico
@@ -210,21 +217,52 @@ function Preview({ path, close, inside }) {
       I({ title: "Convite de sala", by: "Link de versão anterior" });
       return;
     }
-    fetch(api)
-      .then((r) => {
+    const controller = new AbortController();
+    if (parseInvite(origin + path) !== path) {
+      E("Endereço de convite inválido. Confira o código com quem enviou.");
+      return;
+    }
+    fetch(api, { signal: controller.signal })
+      .then(async (r) => {
+        if (r.status === 410)
+          return E("Este convite expirou, foi revogado ou perdeu o destino.");
         if (!r.ok) throw Error();
-        return r.json();
+        const data = await r.json();
+        if (inside && socket.connected) {
+          const context = await socket
+            .timeout(2500)
+            .emitWithAck("links:context", path.split("/").pop())
+            .catch(() => null);
+          data.keep = !!context?.keep;
+          data.member = !!context;
+        }
+        if (!controller.signal.aborted) I(data);
       })
-      .then(I)
-      .catch(() =>
-        E(
-          "Convite indisponível. Verifique o endereço e a validade com quem enviou.",
-        ),
-      );
+      .catch(() => {
+        if (!controller.signal.aborted)
+          E(
+            "Falha ao consultar o convite. Verifique sua conexão e tente novamente.",
+          );
+      });
+    return () => controller.abort();
   }, [path]);
   async function enter() {
+    if (busy) return;
     B(true);
     try {
+      const context = {};
+      window.dispatchEvent(
+        new CustomEvent("sky-current-call", { detail: context }),
+      );
+      if (
+        inside &&
+        !info.keep &&
+        (context.active || location.search.includes("direta")) &&
+        !(await ask("Encerrar a chamada atual e abrir este destino?"))
+      ) {
+        B(false);
+        return;
+      }
       if (legacy) {
         sessionStorage.accept = path;
         location.assign(path);
@@ -233,6 +271,18 @@ function Preview({ path, close, inside }) {
       const r = await fetch(api, { method: "POST" });
       if (!r.ok) throw Error();
       const data = await r.json();
+      if (
+        info.keep &&
+        !window.dispatchEvent(
+          new CustomEvent("sky-destination", {
+            detail: data,
+            cancelable: true,
+          }),
+        )
+      ) {
+        close();
+        return;
+      }
       sessionStorage.destination = JSON.stringify(data);
       location.assign("/?grupo=" + data.group);
     } catch {
@@ -250,6 +300,50 @@ function Preview({ path, close, inside }) {
         aria-label="Prévia do convite"
       >
         {logo}
+        {info?.server && (
+          <div
+            className="sky-destination"
+            style={{
+              backgroundColor: info.banner || "#483780",
+              ...(info.cover && {
+                backgroundImage:
+                  "linear-gradient(90deg,#111123b8,#14132799),url(" +
+                  info.cover +
+                  ")",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
+              }),
+            }}
+          >
+            <img
+              alt=""
+              src={
+                info.image ||
+                (info.mode === "hotel"
+                  ? "/sky-hotel-preview.png"
+                  : info.mode === "scene"
+                    ? "/preview.png"
+                    : "/planet.svg")
+              }
+            />
+            <div>
+              <small>
+                {
+                  {
+                    call: "Chamada",
+                    invite: "Sala",
+                    hotel: "Hotel",
+                    user: "Perfil",
+                    channel: "Canal",
+                    message: "Mensagem",
+                    server: "Servidor",
+                  }[info.kind]
+                }
+              </small>
+              <strong>{info.server}</strong>
+            </div>
+          </div>
+        )}
         <h2>
           {info?.title || (error ? "Convite indisponível" : "Abrindo convite…")}
         </h2>
@@ -262,7 +356,21 @@ function Preview({ path, close, inside }) {
               : ""}
           </p>
         )}
-        {inside && <p>Ao aceitar, você sairá da chamada atual, se houver.</p>}
+        {info?.description && <p>{info.description}</p>}
+        {info?.member && (
+          <p>
+            {info.keep
+              ? "Você já está neste servidor. Sua conexão será mantida."
+              : "Você já está neste servidor."}
+          </p>
+        )}
+        {info?.uses > 0 && (
+          <p>
+            {info.uses === 1
+              ? "Último uso disponível"
+              : info.uses + " usos disponíveis"}
+          </p>
+        )}
         {error && <p role="alert">{error}</p>}
         {info && (
           <>
@@ -272,7 +380,13 @@ function Preview({ path, close, inside }) {
               </a>
             )}
             <button disabled={busy} onClick={enter}>
-              {desktop ? "Aceitar convite" : "Continuar pelo navegador"}
+              {busy
+                ? "Abrindo…"
+                : info.member
+                  ? "Ir para o destino"
+                  : desktop
+                    ? "Aceitar convite"
+                    : "Continuar pelo navegador"}
             </button>
             {!legacy && (
               <button
@@ -290,11 +404,17 @@ function Preview({ path, close, inside }) {
           </>
         )}
         {!desktop && (
-          <a href="/downloads" target="_blank" rel="noopener">
+          <a
+            href={origin + "/downloads"}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             Baixar aplicativo
           </a>
         )}
-        <button onClick={close}>Cancelar</button>
+        <button disabled={busy} onClick={close}>
+          Cancelar
+        </button>
       </section>
     </div>
   );
@@ -302,10 +422,14 @@ function Preview({ path, close, inside }) {
 export function Portal({ children }) {
   const query = new URLSearchParams(location.search);
   const legacy =
-    query.has("grupo") && query.has("sala") && "/" + location.search;
+    query.has("grupo") &&
+    query.has("sala") &&
+    (parseInvite(origin + location.search) || "/invalid");
   const [path, P] = useState(() =>
     location.pathname !== "/" && location.pathname !== "/downloads"
-      ? location.pathname
+      ? parseInvite(
+          origin + location.pathname + location.search + location.hash,
+        ) || "/invalid"
       : legacy && sessionStorage.accept !== legacy
         ? legacy
         : "",
@@ -325,14 +449,15 @@ export function Portal({ children }) {
   const close = () => {
     P("");
     if (
-      (!query.has("grupo") && location.pathname !== "/") ||
+      location.pathname !== "/" ||
       (legacy && location.search.includes("sala="))
     )
       location.assign("/");
   };
   return (
     <>
-      {(query.has("grupo") && (!legacy || !path)) || query.has("direta") ? (
+      {location.pathname === "/" &&
+      ((query.has("grupo") && (!legacy || !path)) || query.has("direta")) ? (
         children
       ) : (
         <Home preview={P} />
@@ -357,7 +482,7 @@ function Home({ preview }) {
           .then((r) => r.json())
           .then((v) => {
             if (
-              v.version.localeCompare("4.0.0", undefined, { numeric: true }) > 0
+              v.version.localeCompare(version, undefined, { numeric: true }) > 0
             )
               updateAvailable(v.version);
           })

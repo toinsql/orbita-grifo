@@ -29,6 +29,69 @@ function save(link) {
   links.set(link.code, link);
   storage.save("link-" + link.code, () => link);
 }
+function codes(group) {
+  const result = [];
+  for (const l of links.values())
+    if (l.group === group && !expired(l)) result.push(l.code);
+  return result;
+}
+async function restore(group, index) {
+  if (!Array.isArray(index)) return;
+  const missing = index.filter(
+    (code) => !links.has(code) && /^[\w-]{16}$/.test(code),
+  );
+  if (!missing.length) return;
+  for (const link of await storage.loadMany(
+    missing.map((code) => "link-" + code),
+  ))
+    if (
+      !expired(link) &&
+      link.group === group &&
+      missing.includes(link.code) &&
+      !links.has(link.code)
+    )
+      links.set(link.code, link);
+}
+function describe(l, space, g) {
+  if (!space || !g || expired(l) || g.bans.has(l.creator)) return;
+  const room = space.find((r) => r.id === l.room);
+  let title = g.name,
+    profile;
+  if (l.room) {
+    if (
+      !room ||
+      room.private ||
+      (room.locked && !l.locked) ||
+      (l.kind === "hotel" && room.mode !== "hotel")
+    )
+      return;
+    title = room.name;
+  } else if (l.kind === "channel" || l.kind === "message") {
+    const t = g.threads.get(l.kind === "channel" ? l.target : l.thread);
+    if (
+      !t ||
+      t.members ||
+      (l.kind === "message" && !t.messages.some((m) => m.mid === l.target))
+    )
+      return;
+    title = "#" + t.name;
+  } else if (l.kind === "user") {
+    const p = g.users.get(l.target);
+    if (!p || l.creator !== l.target) return;
+    title = p.name;
+    // A profile share exposes no live presence, friends or activity.
+    profile = {
+      uid: p.uid,
+      name: p.name,
+      avatar: p.avatar,
+      role: p.role,
+      bio: p.bio,
+      photo: p.photo,
+      banner: p.banner,
+    };
+  } else if (l.kind !== "server") return;
+  return { l, room, profile, title, server: g.name, appearance: g.appearance };
+}
 let redeem;
 function attach(s, get) {
   s.once("links:accept", async (kind, code) => {
@@ -44,6 +107,19 @@ function attach(s, get) {
     if (!dest)
       return s.emit("errorMsg", "Convite inválido, revogado ou expirado.");
     s.emit("links:accepted", dest);
+  });
+  s.on("links:context", (code, ack) => {
+    if (typeof ack !== "function") return;
+    const { current, space, hub } = get();
+    const l = links.get(code);
+    if (!hub || expired(l) || l.group !== s.data.group) return ack(null);
+    const room = space.find((r) => r.id === l.room);
+    ack({
+      keep:
+        !l.room ||
+        (room && current === room) ||
+        (room?.mode === "hotel" && !room.locked),
+    });
   });
   let last = 0;
   s.on("links:create", (v, ack) => {
@@ -76,6 +152,24 @@ function attach(s, get) {
       for (const [id, l] of links) if (expired(l)) links.delete(id);
       if (links.size > 10000) return fail();
     }
+    if (codes(s.data.group).length >= 80) {
+      const g = require("./community.cjs").inspect(space);
+      for (const code of codes(s.data.group)) {
+        const l = links.get(code);
+        if (
+          !describe(l, space, g) &&
+          !(l.room && space.some((r) => r.id === l.room))
+        ) {
+          l.revoked = true;
+          save(l);
+        }
+      }
+    }
+    if (codes(s.data.group).length >= 80)
+      return ack({
+        error:
+          "Limite de 80 convites ativos. Revogue um convite antes de criar outro.",
+      });
     const code = randomBytes(12).toString("base64url");
     const link = {
       kind,
@@ -94,13 +188,16 @@ function attach(s, get) {
       uses: [1, 5, 18, 100].includes(v.uses) ? v.uses : -1,
     };
     save(link);
+    if (kind === "user") hub.shareProfile();
+    get().persist();
     ack({ path: "/" + kind + "/" + code, code });
   });
   let listed = 0;
   s.on("links:list", (ack) => {
-    const { hub, user } = get();
+    const { hub, user, space } = get();
     if (!hub || typeof ack !== "function" || Date.now() - listed < 250) return;
     listed = Date.now();
+    const community = require("./community.cjs").inspect(space);
     ack(
       [...links.values()]
         .filter(
@@ -109,8 +206,15 @@ function attach(s, get) {
             !expired(l) &&
             (hub.admin() || l.creator === user.uid),
         )
+        .map((l) => describe(l, space, community))
+        .filter(Boolean)
         .slice(-80)
-        .map(({ title, kind, code, uses }) => ({ title, kind, code, uses })),
+        .map(({ title, l: { kind, code, uses } }) => ({
+          title,
+          kind,
+          code,
+          uses,
+        })),
     );
   });
   s.on("links:revoke", (code) => {
@@ -125,6 +229,7 @@ function attach(s, get) {
       return;
     l.revoked = true;
     save(l);
+    get().persist();
     s.emit("links:revoked", code);
   });
 }
@@ -168,10 +273,8 @@ function install(app, resolve, grant) {
     }
     const l = links.get(code);
     if (expired(l) || l.kind !== kind) return;
-    const space = await resolve(l.group);
-    const room = space?.find((r) => r.id === l.room);
-    if (!space || (l.room && (!room || (room.locked && !l.locked)))) return;
-    return { l, room };
+    const { space, community: g } = (await resolve(l.group)) || {};
+    return describe(l, space, g);
   }
   const headers = (req, res, next) => {
     res.set({
@@ -182,10 +285,18 @@ function install(app, resolve, grant) {
     next();
   };
   app.get("/api/links" + routes, headers, async (req, res) => {
-    const { l, room } = (await lookup(req.params)) || {};
+    const { l, room, title, server, profile, appearance } =
+      (await lookup(req.params)) || {};
     if (!l) return res.sendStatus(410);
     res.json({
-      title: room?.name || l.title,
+      title,
+      server,
+      kind: l.kind,
+      mode: room?.mode,
+      image: profile?.photo || appearance?.icon,
+      banner: profile?.banner,
+      cover: appearance?.banner,
+      description: appearance?.description,
       by: l.by,
       until: l.until,
       uses: l.uses,
@@ -193,7 +304,7 @@ function install(app, resolve, grant) {
     });
   });
   redeem = async (params) => {
-    const { l, room } = (await lookup(params)) || {};
+    const { l, room, profile } = (await lookup(params)) || {};
     if (expired(l)) return;
     const ticket = room?.locked ? grant(room) : null;
     if (room?.locked && !ticket) return;
@@ -203,6 +314,8 @@ function install(app, resolve, grant) {
     }
     return {
       group: l.group,
+      profile,
+      mode: room?.mode,
       room: l.room,
       ticket,
       kind: l.kind,
@@ -215,9 +328,9 @@ function install(app, resolve, grant) {
     if (!dest) return res.sendStatus(410);
     res.json(dest);
   });
-  app.get(routes, (req, res, next) => {
+  app.get(routes, headers, async (req, res, next) => {
     if (!kinds.has(req.params.kind)) return next();
-    const send = (title, status = 200) =>
+    const send = (title, status = 200, image = "preview.png") =>
       res
         .status(status)
         .type("html")
@@ -226,13 +339,24 @@ function install(app, resolve, grant) {
             "</head>",
             '<meta property="og:title" content="' +
               escape(title) +
-              ' · Concord Sky"><meta property="og:image" content="https://orbita-grifo.onrender.com/cinema.png"></head>',
+              ' · Concord Sky"><meta property="og:image" content="https://orbita-grifo.onrender.com/' +
+              image +
+              '"></head>',
           ),
         );
     if (!valid(req.params)) return send("Convite inválido", 404);
-    // The application displays expired and invalid states without consuming a use.
-    const link = links.get(req.params.code);
-    send(expired(link) ? "Convite" : link.title);
+    const result = await lookup(req.params);
+    if (!result) return send("Convite indisponível", 410);
+    const { title, server, room } = result;
+    send(
+      title === server ? title : title + " · " + server,
+      200,
+      room?.mode === "hotel"
+        ? "sky-hotel-preview.png"
+        : room?.mode === "scene"
+          ? "preview.png"
+          : "home-1366.png",
+    );
   });
 }
-module.exports = { attach, install };
+module.exports = { attach, install, codes, restore };

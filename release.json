@@ -1,1 +1,29 @@
-{"assets":[{"browser_download_url":"https://github.com/toinsql/orbita-grifo/releases/download/v4.0.0-preview.1/Concord-Sky-Linux.tar.gz","digest":"sha256:1c8ff6466bd1a50d0d48aa5efccaefce4792b12fe950877ec788a6505b257a86","id":903680634,"name":"Concord-Sky-Linux.tar.gz","size":137353221},{"browser_download_url":"https://github.com/toinsql/orbita-grifo/releases/download/v4.0.0-preview.1/Concord-Sky-Lite-Setup.exe","digest":"sha256:7864a796ce4ad94b560b6a77beb0951588895ffb0df38ddd066fccee588c1938","id":903680623,"name":"Concord-Sky-Lite-Setup.exe","size":6259131},{"browser_download_url":"https://github.com/toinsql/orbita-grifo/releases/download/v4.0.0-preview.1/Concord-Sky-Setup.exe","digest":"sha256:156920d87b8798978db24761ce24cf76c4f21c6cc11cbbd5fcb7ea1edbf5b424","id":903680622,"name":"Concord-Sky-Setup.exe","size":170383089},{"browser_download_url":"https://github.com/toinsql/orbita-grifo/releases/download/v4.0.0-preview.1/SHA256SUMS.txt","digest":"sha256:6afaaef8d873ce0c3cda65978752658cacdca4653c61eb63ef61b706f29625b8","id":903680620,"name":"SHA256SUMS.txt","size":275}],"tag_name":"v4.0.0-preview.1"}
+{
+  "tag_name": "v4.0.1-preview.2",
+  "assets": [
+    {
+      "name": "Concord-Sky-Linux.tar.gz",
+      "size": 137863600,
+      "digest": "sha256:9afe66ab48e5127a314774a272e31719a64cd35e76121819b5e3806ad3c49613",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.1-preview.2/Concord-Sky-Linux.tar.gz"
+    },
+    {
+      "name": "Concord-Sky-Lite-Setup.exe",
+      "size": 6259131,
+      "digest": "sha256:7864a796ce4ad94b560b6a77beb0951588895ffb0df38ddd066fccee588c1938",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.1-preview.2/Concord-Sky-Lite-Setup.exe"
+    },
+    {
+      "name": "Concord-Sky-Setup.exe",
+      "size": 170902093,
+      "digest": "sha256:e5b5a64c82186c1d0495d0eb5235a7f07e15080aaf7dfc601632653956feda67",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.1-preview.2/Concord-Sky-Setup.exe"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 272,
+      "digest": "sha256:1ffa9d6e2af9476b07267e39cd024e064a9251e462faf19ffb6a12b793358b57",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.1-preview.2/SHA256SUMS.txt"
+    }
+  ]
+}

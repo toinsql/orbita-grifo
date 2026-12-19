@@ -384,6 +384,51 @@ function App() {
       );
     P("");
   };
+  function openDestination(dest, data) {
+    if (dest.kind === "channel") h.go(dest.target);
+    if (dest.kind === "message") {
+      sessionStorage.focusMessage = dest.target;
+      h.go(dest.thread);
+      socket.emit("thread:read", dest.thread);
+    }
+    if (dest.kind === "server") h.go("geral");
+    if (dest.kind === "user") {
+      const peer = data.members.find((p) => p.uid === dest.target);
+      h.go("friends");
+      if (peer) h.person(peer);
+      else if (dest.profile?.uid === dest.target)
+        h.person({ ...dest.profile, shared: true });
+      else toast("Perfil indisponível.");
+    }
+  }
+  useEffect(() => {
+    const current = (e) => {
+      e.detail.active = !!active;
+    };
+    const route = (e) => {
+      const d = e.detail;
+      if (d.group !== space || !socket.connected) return;
+      if (d.room && d.room !== active && (d.mode !== "hotel" || d.ticket))
+        return;
+      e.preventDefault();
+      P("");
+      D("");
+      h.P("");
+      if (d.room) {
+        h.go("");
+        visitRoom(d.room === active ? null : d.room);
+      } else {
+        visitRoom(null);
+        openDestination(d, h.data);
+      }
+    };
+    window.addEventListener("sky-current-call", current);
+    window.addEventListener("sky-destination", route);
+    return () => {
+      window.removeEventListener("sky-current-call", current);
+      window.removeEventListener("sky-destination", route);
+    };
+  }, [h.data]);
   useEffect(() => {
     const outgoing = async (e) => {
       if (socket.skyVersion === 3)
@@ -506,20 +551,8 @@ function App() {
       O(false);
     });
     socket.once("community", (data) => {
-      if (destination?.group === space) {
-        if (destination.kind === "channel") h.go(destination.target);
-        if (destination.kind === "message") {
-          h.go(destination.thread);
-          sessionStorage.focusMessage = destination.target;
-        }
-        if (destination.kind === "server") h.go("geral");
-        if (destination.kind === "user") {
-          const peer = data.members.find((p) => p.uid === destination.target);
-          h.go("friends");
-          if (peer) h.person(peer);
-          else toast("Perfil indisponível.");
-        }
-      } else if (params.get("view") === "friends") h.go("friends");
+      if (destination?.group === space) openDestination(destination, data);
+      else if (params.get("view") === "friends") h.go("friends");
     });
     socket.connect();
     const tick = setInterval(() => {

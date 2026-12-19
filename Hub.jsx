@@ -53,7 +53,8 @@ const voiceTypes = [
 ];
 const blank = { members: [], threads: [], roles: [], audit: [], reports: [] };
 export function useHub(group) {
-  const [data, set] = useState(blank),
+  const [appearance, theme] = useState({}),
+    [data, set] = useState(blank),
     [view, show] = useState(""),
     [unread, U] = useState({}),
     [pane, P] = useState(""),
@@ -84,10 +85,12 @@ export function useHub(group) {
       if (saved[group] !== d.name && !sessionStorage.newGroup)
         localStorage.groups = JSON.stringify({ ...saved, [group]: d.name });
     };
+    socket.on("community:appearance", theme);
     socket.on("community", connected);
     socket.on("opened", go);
     socket.on("thread:changed", changed);
     return () => {
+      socket.off("community:appearance", theme);
       socket.off("community", connected);
       socket.off("opened", go);
       socket.off("thread:changed", changed);
@@ -113,6 +116,7 @@ export function useHub(group) {
     P("person");
   };
   return {
+    appearance,
     data,
     me,
     admin,
@@ -282,13 +286,21 @@ export function Sidebar({
                   location.assign("/?grupo=" + id);
               }}
             >
-              {name
-                .split(/\s+/)
-                .filter((x) => x.length > 2)
-                .slice(0, 2)
-                .map((x) => x[0])
-                .join("")
-                .toUpperCase() || name[0]}
+              {id === group && h.appearance.icon ? (
+                <img
+                  style={{ borderRadius: "inherit" }}
+                  alt=""
+                  src={h.appearance.icon}
+                />
+              ) : (
+                name
+                  .split(/\s+/)
+                  .filter((x) => x.length > 2)
+                  .slice(0, 2)
+                  .map((x) => x[0])
+                  .join("")
+                  .toUpperCase() || name[0]
+              )}
             </IconButton>
           ))}
           <Groups group={group} rail />
@@ -314,6 +326,20 @@ export function Sidebar({
         <aside className="space-nav">
           <button
             className="group-title"
+            style={
+              !direct && h.appearance.banner
+                ? {
+                    backgroundImage:
+                      "linear-gradient(90deg,#111123ed,#14132780),url(" +
+                      h.appearance.banner +
+                      ")",
+                    backgroundSize: "cover",
+                    backgroundPosition: "center",
+                    height: 92,
+                    flexShrink: 0,
+                  }
+                : undefined
+            }
             onClick={() => h.P(direct ? "newdm" : "manage")}
           >
             <b>{direct ? "Mensagens diretas" : data.name || "Concord Sky"}</b>
@@ -495,9 +521,133 @@ export function Sidebar({
     </>
   );
 }
+function ServerAppearance({ h }) {
+  const [draft, update] = useState({
+    icon: "",
+    banner: "",
+    description: "",
+    ...h.appearance,
+  });
+  const [busy, wait] = useState(false);
+  const [message, show] = useState("");
+  async function upload(key, file) {
+    if (!file) return;
+    wait(true);
+    show("");
+    let bitmap;
+    try {
+      if (file.size > 10000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))
+        throw Error("Escolha uma imagem JPG, PNG ou WebP de até 10 MB.");
+      bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      const banner = key === "banner";
+      const w = (canvas.width = banner ? 560 : 112);
+      const h = (canvas.height = banner ? 200 : 112);
+      const scale = Math.max(w / bitmap.width, h / bitmap.height);
+      const width = bitmap.width * scale,
+        height = bitmap.height * scale;
+      canvas
+        .getContext("2d")
+        .drawImage(bitmap, (w - width) / 2, (h - height) / 2, width, height);
+      for (const q of [0.86, 0.72, 0.55, 0.38, 0.22]) {
+        const src = canvas.toDataURL("image/jpeg", q);
+        if (src.length < (banner ? 48000 : 12000)) {
+          update((d) => ({ ...d, [key]: src }));
+          return;
+        }
+      }
+      throw Error("Escolha uma imagem com menos detalhes.");
+    } catch (e) {
+      show(e.name === "Error" ? e.message : "Não foi possível abrir a imagem.");
+    } finally {
+      bitmap?.close();
+      wait(false);
+    }
+  }
+  async function save() {
+    wait(true);
+    try {
+      const result = await socket
+        .timeout(6000)
+        .emitWithAck("community:appearance", draft);
+      show(result.error || "Aparência salva");
+    } catch {
+      show("Falha ao salvar. Confira a conexão e tente novamente.");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <details className="server-design">
+      <summary>Personalizar servidor</summary>
+      <div
+        className="server-sample"
+        style={
+          draft.banner
+            ? {
+                backgroundImage:
+                  "linear-gradient(90deg,#111123c9,#14132770),url(" +
+                  draft.banner +
+                  ")",
+              }
+            : undefined
+        }
+      >
+        <img src={draft.icon || "/planet.svg"} alt="" />
+        <strong>{h.data.name}</strong>
+      </div>
+      <p>O ícone, o banner e a descrição ficam visíveis nos convites.</p>
+      {["icon", "banner"].map((key) => (
+        <div key={key}>
+          <label>
+            {key === "icon" ? "Ícone" : "Banner"}
+            <input
+              type="file"
+              disabled={busy}
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                upload(key, e.target.files[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {draft[key] && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                update((d) => ({ ...d, [key]: "" }));
+                show("");
+              }}
+            >
+              Remover {key === "icon" ? "ícone" : "banner"}
+            </button>
+          )}
+        </div>
+      ))}
+      <label>
+        Descrição
+        <textarea
+          disabled={busy}
+          rows={3}
+          maxLength={180}
+          value={draft.description}
+          onChange={(e) => {
+            update({ ...draft, description: e.target.value });
+            show("");
+          }}
+        />
+      </label>
+      <button type="button" disabled={busy} onClick={save}>
+        {busy ? "Aguarde…" : "Salvar aparência"}
+      </button>
+      <span role="status">{message}</span>
+    </details>
+  );
+}
 function Manage({ h, room, open, join }) {
   const { pane, P, me, admin, data, focus } = h;
-  const peer = focus && h.who(focus.uid),
+  const peer = focus && (h.who(focus.uid) || (focus.shared && focus)),
     [name, N] = useState(""),
     [cat, K] = useState(""),
     [ids, I] = useState([]);
@@ -598,6 +748,8 @@ function Manage({ h, room, open, join }) {
           )}
           {pane === "manage" && (
             <>
+              {h.appearance.description && <p>{h.appearance.description}</p>}
+              {admin && <ServerAppearance h={h} />}
               <p>
                 O servidor pode armazenar mensagens recentes. Anexos são
                 temporários. O link do grupo dá acesso aos canais públicos.
@@ -978,7 +1130,9 @@ function Thread({ h, share }) {
     };
   }, [id]);
   useEffect(() => {
-    const target = document.getElementById(sessionStorage.focusMessage);
+    const target =
+      sessionStorage.focusMessage &&
+      document.getElementById(sessionStorage.focusMessage);
     if (target) {
       target.scrollIntoView({ block: "center" });
       target.style.background = "#393250";
@@ -1022,14 +1176,12 @@ function Thread({ h, share }) {
     F(null);
     let url;
     try {
-      const key = await socket
-        .timeout(10000)
-        .emitWithAck("file:start", {
-          id,
-          name: f.name,
-          type: f.type,
-          size: f.size,
-        });
+      const key = await socket.timeout(10000).emitWithAck("file:start", {
+        id,
+        name: f.name,
+        type: f.type,
+        size: f.size,
+      });
       if (!key)
         throw Error(
           "Verifique o tamanho, as permissões e o espaço disponível.",
@@ -1147,12 +1299,10 @@ function Thread({ h, share }) {
                     <button
                       className="quote"
                       onClick={() =>
-                        document
-                          .getElementById(m.reply.mid)
-                          ?.scrollIntoView({
-                            block: "center",
-                            behavior: "smooth",
-                          })
+                        document.getElementById(m.reply.mid)?.scrollIntoView({
+                          block: "center",
+                          behavior: "smooth",
+                        })
                       }
                     >
                       ↳{" "}

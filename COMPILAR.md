@@ -28,6 +28,12 @@ Os testes locais são `node room-test.mjs`, `npm test`, `URL=http://localhost:30
 
 Para habilitar a persistência, use o SHA-256 hexadecimal do texto de ORBITA_STORE em :sha256 de spaces.sql. O valor do segredo deve ter 64 dígitos hexadecimais aleatórios e deve existir apenas no ambiente do serviço. Preserve a chave existente durante atualizações.
 
-A partir do Windows, use o alvo Rust x86_64-pc-windows-gnu, MinGW com x86_64-w64-mingw32-windres e SLINT_STYLE=fluent-dark. A variável SKY_DIST permite ao build Rust completo ler um diretório Vite separado. Gere o frontend do desktop com VITE_CLIENT=desktop e o da web sem essa variável. O teste desktop-test.mjs recebe SKY_PACKAGE apontando para a pasta com Orbita.exe e runtime/OrbitaUI.exe.
+A partir do Windows, use o alvo Rust x86_64-pc-windows-gnu, MinGW com x86_64-w64-mingw32-windres e SLINT_STYLE=fluent-dark. A variável SKY_DIST permite ao build Rust completo ler um diretório Vite separado. Gere o frontend do desktop com VITE_CLIENT=desktop e o da web sem essa variável. Para separar os artefatos, use `npm run build -- --outDir caminho` com o mesmo caminho em SKY_DIST. O teste desktop-test.mjs recebe SKY_PACKAGE apontando para a pasta com Orbita.exe e runtime/OrbitaUI.exe.
 
 O APK requer a chave original. Confira a impressão com apksigner verify --print-certs e compare com a publicada em links.cjs. O identificador é app.vercel.orbitagrifo.mobile e o versionCode é 6. Não assine uma atualização com uma chave nova.
+
+## Testes de convite e distribuição
+
+`node links-test.mjs` usa um substituto local para a API de armazenamento e reinicia os módulos do servidor, preservando apenas os registros cifrados. `node production-test.mjs` verifica as duas páginas remotas e a aplicação. O parâmetro `--invite` cria um servidor isolado com um convite de 15 minutos e uso único. No Windows, `node desktop-test.mjs --public` também cria um servidor isolado para testar a entrega de um convite ao aplicativo minimizado. Os testes não substituem a validação da instalação e do protocolo no sistema operacional.
+
+Use `node verify-downloads.mjs` para baixar novamente os arquivos públicos, conferir o tamanho e comparar os hashes com release.json e SHA256SUMS.txt. A página de downloads é gerada após o build web a partir de release.json. Mantenha o manifesto alinhado com os nomes, tamanhos, identificadores e hashes dos ativos publicados no GitHub. A branch downloads usa o mesmo HTML como site/index.html e mantém o histórico em site/anterior.html.

@@ -4,6 +4,12 @@
 
 Use Node 24. Execute `npm ci`, `npm run build` e `npm start`. Abra http://localhost:3000 e crie um servidor ou aceite um convite. O modo P2P fica na página inicial. Para testar, pare o processo local e execute `npm test` e `npm run test:integration`. Defina CHROMIUM com o caminho do navegador em ambientes sem Edge no Windows ou Chromium em /usr/bin.
 
+## Convites
+
+No menu do servidor, abra **Personalizar servidor** para editar ícone, banner e descrição. Esses dados aparecem na prévia pública. O aplicativo converte imagens JPG, PNG ou WebP em JPEG antes de enviar. A lista de convites aceita até 80 links ativos por servidor. Os membros veem os próprios links e a moderação vê todos os links disponíveis. Um perfil compartilhado pode ser visualizado offline. O cartão do link não informa a presença ao visitante.
+
+Quando um convite chega ao aplicativo completo conectado ao mesmo servidor, é possível abrir texto, perfil, mensagem ou visitar um Hotel aberto mantendo a chamada atual. A mudança de conexão pede confirmação. Uma mensagem apagada ou fora do histórico disponível perde seu destino. Os links criados antes do índice de convites precisam ser acessados novamente para reaparecer na lista após reiniciar.
+
 ## Serviços e dados
 
 Use uma instância Node com HTTPS e WebSockets. O domínio configurado é orbita-grifo.onrender.com. Compartilhe convites apenas com pessoas de confiança. Quem conhece o identificador de um servidor pode retornar aos canais públicos. Revogar um convite impede novos resgates, sem expulsar quem já entrou. A posse da identidade local de convidado confere acesso ao perfil. Não compartilhe os dados locais do aplicativo.

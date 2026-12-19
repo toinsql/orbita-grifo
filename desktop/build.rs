@@ -16,7 +16,7 @@ fn main() {
     let root = env::var_os("SKY_DIST").map(PathBuf::from).unwrap_or_else(||PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../dist"));
     println!("cargo:rerun-if-changed={}",root.display());
 
-    let mut files = vec![root.join("index.html"),root.join("planet.svg"),root.join("cinema.png"),root.join("rooms.png"),root.join("skyloft.png"),root.join("people0.png"),root.join("people1.png"),root.join("people-1.png")];
+    let mut files = vec![root.join("index.html"),root.join("planet.svg"),root.join("cinema.png"),root.join("preview.png"),root.join("sky-hotel-preview.png"),root.join("rooms.png"),root.join("skyloft.png"),root.join("people0.png"),root.join("people1.png"),root.join("people-1.png")];
     for i in 1..=5 { files.push(root.join(format!("prop{i}.png"))); }
     files.extend(
         fs::read_dir(root.join("assets"))

@@ -100,9 +100,22 @@ try {
     200,
   );
   const outsider = await connect(randomUUID());
-  const rosters = wait(a, "community");
+  const rosters = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      a.off("community", check);
+      reject(Error("Updated roster missing"));
+    }, 10000);
+    function check(data) {
+      const target = data.members.find((x) => x.name === "Sky B");
+      if (!target) return;
+      clearTimeout(timeout);
+      a.off("community", check);
+      resolve(target);
+    }
+    a.on("community", check);
+  });
   b.emit("profile", { name: "Sky B" });
-  const target = (await rosters).members.find((x) => x.name === "Sky B");
+  const target = await rosters;
   a.emit("private:call", { to: target.uid });
   const [ring, roomId] = await Promise.all([
     wait(b, "private:ring"),
@@ -139,15 +152,19 @@ try {
     });
     const folder = process.env.CAPTURES || "test-output";
     mkdirSync(folder, { recursive: true });
-    await page.goto(root+"/downloads");
-    await page.getByRole("heading",{name:"Escolha sua versão"}).waitFor();
-    assert.equal(await page.locator("article a").count(),3);
-    assert.equal(await page.locator("article code").count(),3);
-    for(const width of [320,1366]){
-      await page.setViewportSize({width,height:768});
-      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.goto(root + "/downloads");
+    await page.getByRole("heading", { name: "Escolha sua versão" }).waitFor();
+    assert.equal(await page.locator("article a").count(), 3);
+    assert.equal(await page.locator("article code").count(), 3);
+    for (const width of [320, 1366]) {
+      await page.setViewportSize({ width, height: 768 });
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
     }
-    await page.screenshot({path:folder+"/downloads.png",fullPage:true});
+    await page.screenshot({ path: folder + "/downloads.png", fullPage: true });
     await page.goto(root);
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).first().click();
@@ -187,6 +204,24 @@ try {
     await click("Continuar");
     await page.waitForSelector(".lobby");
     assert.equal(await page.locator(".hang").count(), 0);
+    await page.locator(".group-title").click();
+    await page.getByText("Personalizar servidor").click();
+    const editor = page.locator(".server-design");
+    for (const field of ["Ícone", "Banner"]) {
+      await editor
+        .getByLabel(field, { exact: true })
+        .setInputFiles("public/preview.png");
+      await editor
+        .getByRole("button", { name: "Remover " + field.toLowerCase() })
+        .waitFor();
+    }
+    await editor.getByLabel("Descrição").fill("Sessão de cinema às sextas");
+    await click("Salvar aparência");
+    await editor.getByText("Aparência salva").waitFor();
+    await page
+      .locator(".hub-modal")
+      .getByRole("button", { name: "Fechar" })
+      .click();
     await page.getByTitle("Cine Club", { exact: true }).click();
     await page.waitForSelector(".hang");
     await page.screenshot({ path: folder + "/cine.png" });
@@ -198,6 +233,13 @@ try {
     assert.match(url, /invite/);
     const q = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await q.goto(url);
+    await q.locator(".sky-destination").getByText("Amigos do céu").waitFor();
+    await q.getByText("Sessão de cinema às sextas").waitFor();
+    assert.match(
+      await q.locator(".sky-destination img").getAttribute("src"),
+      /^data:image\/jpeg/,
+    );
+    await q.screenshot({ path: folder + "/invite.png" });
     await q.getByText("Continuar pelo navegador").click();
     await q.waitForSelector(".hang");
     assert.equal(
@@ -205,6 +247,37 @@ try {
       0,
     );
     await click("Fechar");
+    const helper = io(root, {
+      path: "/api/room",
+      addTrailingSlash: false,
+      transports: ["websocket"],
+      forceNew: true,
+    });
+    clients.push(helper);
+    helper.emit("init", new URL(page.url()).searchParams.get("grupo"), {
+      name: "Anfitrião",
+      identity: randomUUID(),
+    });
+    await wait(helper, "community");
+    const channelLink = await helper
+      .timeout(5000)
+      .emitWithAck("links:create", {
+        kind: "channel",
+        target: "geral",
+        uses: 1,
+      });
+    assert(channelLink.path);
+    const openedAt = await page.evaluate((path) => {
+      window.dispatchEvent(new CustomEvent("preview-link", { detail: path }));
+      return performance.timeOrigin;
+    }, channelLink.path);
+    await click("Ir para o destino");
+    await page.locator(".return-call").click();
+    assert.equal(await page.evaluate(() => performance.timeOrigin), openedAt);
+    await page
+      .getByTitle("Desligar microfone", { exact: true })
+      .first()
+      .waitFor({ state: "attached" });
     await page.getByTitle("Sky Hotel", { exact: true }).click();
     await page.waitForSelector(".visit .walker");
     await page

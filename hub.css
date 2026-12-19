@@ -496,3 +496,54 @@
 .direct button.selected {
   background: #367960;
 }
+
+.server-design {
+  width: 100%;
+  min-width: 0;
+}
+.server-design summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-weight: 700;
+  color: #cbbaff;
+}
+.server-design label,
+.server-design textarea,
+.server-design input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 8px 0;
+}
+.server-design textarea {
+  background: #13141e;
+  color: #fff;
+  border: 1px solid #44435a;
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+  resize: vertical;
+}
+.server-design p {
+  font-size: 14px;
+  color: #c6c3d7;
+}
+.server-design span {
+  display: block;
+  margin: 8px 0;
+  color: #d5d0ff;
+}
+.server-sample {
+  background: #413773 center/cover;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.server-sample img {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+}

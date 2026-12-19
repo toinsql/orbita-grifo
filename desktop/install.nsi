@@ -28,7 +28,7 @@ Section "Concord Sky"
   CreateShortcut "$DESKTOP\Concord Sky.lnk" "$INSTDIR\Orbita.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayName" "Concord Sky"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayIcon" "$INSTDIR\Orbita.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayVersion" "4.0.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayVersion" "4.0.1"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"

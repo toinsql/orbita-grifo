@@ -47,6 +47,7 @@ async function prepare(key) {
     ...room(v.id, v.name, v.theme, v.mode),
     ...v,
   }));
+  await require("./links.cjs").restore(key.slice(6), snapshot.linkCodes);
   spaces.set(key, rows);
   saved.set(rows, snapshot.hub);
 }
@@ -60,7 +61,12 @@ async function resolveSpace(id) {
       );
     await loading.get(k);
   }
-  return spaces.get(k);
+  const space = spaces.get(k);
+  if (space)
+    return {
+      space,
+      community: require("./community.cjs").inspect(space, saved.get(space)),
+    };
 }
 const inviteMap = (room) => {
   if (!roomInvites.has(room)) roomInvites.set(room, new Map());
@@ -132,6 +138,7 @@ io.on("connection", (s) => {
             locked,
           }),
         ),
+      linkCodes: require("./links.cjs").codes(s.data.group),
       hub: hub.snapshot(),
     }));
   }
@@ -296,7 +303,13 @@ io.on("connection", (s) => {
     );
   });
   require("./private.cjs").attach(s, () => ({ space, hub, user }), room);
-  require("./links.cjs").attach(s, () => ({ space, current, hub, user }));
+  require("./links.cjs").attach(s, () => ({
+    space,
+    current,
+    hub,
+    user,
+    persist,
+  }));
   s.on("voice:invite", (v) => {
     if (!current || !hub?.admin()) return;
     const map = inviteMap(current);

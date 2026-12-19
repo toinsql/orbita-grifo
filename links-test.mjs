@@ -1,0 +1,143 @@
+import { createRequire } from "node:module";
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { io } from "socket.io-client";
+
+// Keep only the encrypted storage rows between fresh server instances.
+// No connection to a deployed project is made by this test.
+const require = createRequire(import.meta.url);
+process.env.ORBITA_STORE = randomBytes(32).toString("hex");
+const rows = new Map(),
+  network = globalThis.fetch;
+globalThis.fetch = async (raw, options) => {
+  const url = new URL(raw);
+  if (url.hostname === "127.0.0.1") return network(raw, options);
+  assert.equal(url.pathname, "/rest/v1/orbita_spaces");
+  if (options.method === "POST") {
+    const row = JSON.parse(options.body);
+    rows.set(row.id, row);
+    return new Response(null, { status: 201 });
+  }
+  const id = url.searchParams.get("id");
+  const ids = id.startsWith("eq.") ? [id.slice(3)] : id.slice(4, -1).split(",");
+  return Response.json(ids.map((k) => rows.get(k)).filter(Boolean));
+};
+const group = randomUUID(),
+  owner = randomUUID();
+let server,
+  root,
+  sockets = [];
+const wait = (s, name) => once(s, name, { signal: AbortSignal.timeout(6000) });
+async function stop() {
+  for (const s of sockets) s.disconnect();
+  sockets = [];
+  if (server) {
+    server.closeAllConnections();
+    await new Promise((done) => server.close(done));
+  }
+}
+async function boot() {
+  await stop();
+  for (const file of ["server", "links", "community", "persistence"])
+    delete require.cache[require.resolve("./" + file + ".cjs")];
+  server = require("./server.cjs");
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  root = "http://127.0.0.1:" + server.address().port;
+}
+async function connect(identity = owner) {
+  const s = io(root, {
+    path: "/api/room",
+    addTrailingSlash: false,
+    transports: ["websocket"],
+    forceNew: true,
+  });
+  sockets.push(s);
+  s.emit("init", group, { name: "Clara", identity });
+  const [community] = await wait(s, "community");
+  s.me = community.me;
+  return s;
+}
+const create = (s, params) =>
+  s.timeout(3000).emitWithAck("links:create", params);
+const api = (link, method = "GET") =>
+  fetch(root + "/api/links" + link.path, { method });
+try {
+  await boot();
+  let a = await connect(),
+    b = await connect(randomUUID());
+  const c = await connect(randomUUID());
+  const design = { icon: "", banner: "", description: "Sessão de cinema" };
+  assert(
+    (await b.timeout(3000).emitWithAck("community:appearance", design)).error,
+  );
+  assert(
+    (
+      await a
+        .timeout(3000)
+        .emitWithAck("community:appearance", {
+          ...design,
+          banner: "https://example.com",
+        })
+    ).error,
+  );
+  assert(
+    (await a.timeout(3000).emitWithAck("community:appearance", design)).ok,
+  );
+  const channel = await create(a, {
+    kind: "channel",
+    target: "geral",
+    uses: 5,
+  });
+  const profile = await create(b, { kind: "user", target: b.me });
+  const publicServer = await create(c, { kind: "server" });
+  assert(profile.code && publicServer.code && channel.code);
+  const other = await connect(randomUUID());
+  other.emit("thread:write", { id: "geral", op: "send", text: "Compartilhar" });
+  await wait(other, "thread:changed");
+  other.emit("thread:read", "geral");
+  const [, messages] = await wait(other, "thread:history");
+  const target = messages[0].mid;
+  const msg = await create(other, { kind: "message", target });
+  assert.equal((await api(msg)).status, 200);
+  other.emit("thread:write", { id: "geral", op: "delete", mid: target });
+  await wait(other, "thread:changed");
+  assert.equal((await api(msg, "POST")).status, 410);
+  assert.equal((await fetch(root + msg.path)).status, 410);
+  assert.equal((await api(channel, "POST")).status, 200);
+  b.disconnect();
+  await delay(1900);
+  assert(rows.size >= 5);
+  await boot();
+  const preview = await (await api(profile)).json();
+  assert.equal(preview.title, "Clara");
+  assert.equal(preview.description, design.description);
+  assert.equal(preview.group, undefined);
+  assert.equal(preview.profile, undefined);
+  const dest = await (await api(profile, "POST")).json();
+  assert.equal(dest.profile.uid, b.me);
+  assert.equal(dest.profile.online, undefined);
+  a = await connect();
+  const active = await a.timeout(3000).emitWithAck("links:list");
+  assert.equal(active.find((l) => l.code === channel.code)?.uses, 4);
+  assert(active.some((l) => l.code === publicServer.code));
+  assert(!active.some((l) => l.code === msg.code));
+  const stranger = await connect(randomUUID());
+  assert.deepEqual(await stranger.timeout(3000).emitWithAck("links:list"), []);
+  stranger.emit("links:revoke", channel.code);
+  await stranger.timeout(3000).emitWithAck("links:context", channel.code);
+  assert.equal((await api(channel)).status, 200);
+  a.emit("links:revoke", channel.code);
+  await wait(a, "links:revoked");
+  await delay(1900);
+  await boot();
+  assert.equal((await api(channel)).status, 410);
+  assert.equal((await api(publicServer)).status, 200);
+  console.log(
+    "Links OK: deleted message, offline profile, storage reload, uses, permissions and revocation",
+  );
+} finally {
+  await stop();
+}

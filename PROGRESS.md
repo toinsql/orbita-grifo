@@ -8,7 +8,7 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 | 2–4 · Interface | Testado parcialmente | Início em nove resoluções, navegação móvel, perfil, convite, sala e mensagens. Faltam navegação global, histórico, redimensionamento e paridade nativa |
 | 5 · Conta | Implementado em parte | WhatsApp Premium apenas informativo, testado. Recuperação, vínculo e exportação aguardam provedores e testes reais. Sincronização de perfil é manual, sem somar saldos |
 | 6–7 · Presença | Em desenvolvimento | Ausência, privacidade, Não perturbe e título opcional do Sky Música. Faltam jogos externos e MediaSession |
-| 8–9 · Comunidades | Testado parcialmente | DMs, sala privada e rejeição de terceiro. Permissões por canal, hierarquia completa, chamadas nativas e administração avançada pendentes |
+| 8–9 · Comunidades | Testado parcialmente | DMs, sala privada e rejeição de terceiro. Aparência do servidor e convites personalizados testados. Permissões por canal, hierarquia completa, chamadas nativas e administração avançada pendentes |
 | 10 · Convites | Testado parcialmente | HTTP, QR, aceitação única, sala trancada, prévia web e links antigos. Android físico e associações após atualização pendentes |
 | 11–12 · Mídia | Testado parcialmente | Edge com fontes simuladas, mídia Java e autorização de desenho. Faltam medições em hardware e chamadas prolongadas |
 | 13 · Hotel | Testado parcialmente | Visita em chamada, A*, colisão, compra e recompensa diária. Loja e progresso são por servidor. Faltam editor completo, emotes, presentes, missões e minijogos adicionais |
@@ -19,6 +19,15 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 | 21–22 · Serviços e atualização | Em desenvolvimento | SQL aditivo e verificação de versão. Migração concord_sky_profiles_v4 aplicada no Supabase após ensaio com rollback. Políticas e permissões verificadas, sem alertas do verificador de segurança. Faltam sessões reais e atualização assinada |
 | 23–24 · Distribuição | Em desenvolvimento | Web, Rust Windows, Lite e Linux compilados. APK compilado sem assinatura. Certificado público conferido no APK legado. A chave privada de atualização não está no projeto |
 
+## Prévia 2 · 4.0.1
+
+- O administrador pode atualizar o ícone, banner e descrição. [Convite no celular](docs/screens/invite.png). O teste pela interface alterou as imagens e a descrição e verificou o resultado em outra sessão. Um segundo usuário sem permissão não conseguiu fazer alterações no teste de API.
+- O navegador entrou em um canal pelo convite mantendo o mesmo documento e o microfone já ligado. A prévia foi aberta em outro navegador sem ativar vídeo. O teste de persistência recriou os módulos do servidor com uma API local de armazenamento, validando o índice, os usos e a revogação. A API recusou o link para uma mensagem apagada e recuperou o perfil compartilhado por um visitante offline.
+- O índice tem capacidade de 80 convites ativos por servidor. Códigos anteriores ao índice reaparecem quando consultados e gravados. A persistência continua assíncrona e depende de ORBITA_STORE.
+- A suíte npm test e a integração com Java, dez cenários, compartilhamento de tela, controles de mídia e conversa P2P passaram localmente. A conexão P2P foi testada em dois clientes Electron com fontes simuladas. O APK 4.0.1 foi compilado e alinhado sem assinatura. A verificação do pacote Linux confirmou os executáveis e modos 0755, sem execução no sistema de destino.
+- No Windows, desktop-test.mjs --public validou a abertura a frio, cancelamento e restauração da janela minimizada com convite de uso único do Render. A instância existente exibiu o destino e entrou no grupo correto sem ativar microfone ou câmera. O teste usou o executável da interface com o servidor Rust em modo de teste.
+- Ainda faltam testes nativos de instalação e atualização com dados anteriores e validação em aparelho Android. A Lite permanece em 4.0.0.
+
 ## Evidências locais da prévia 1
 
 [Início](docs/screens/home-1366.png) · [Celular emulado](docs/screens/home-390.png) · [Chat](docs/screens/chat.png) · [Hotel](docs/screens/hotel.png) · [Cinema](docs/screens/cine.png) · [Dez ambientes](docs/screens/scenes.png)
@@ -27,7 +36,7 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 - benchmark.mjs mede o Cine Club ocioso a 1366 × 768, com três amostras de quatro segundos por versão. A mediana de tempo em tarefas passou de 20 para 16 ms e a memória do heap JavaScript subiu de 5,22 para 6,27 MiB. A amostra é pequena e não mede RAM total.
 - Em 4K sintético H.264, a recepção passou de 148 para 229 dos 240 quadros após ajuste da fila. A última execução levou 3,21 s. Não há comprovação de 120 FPS sustentados.
 
-## Verificado em produção
+## Prévia 1 verificada em produção
 
 O Render indicou live para a4409b5 no aplicativo e 08e5e66 na página de downloads. O teste `node production-test.mjs` confirmou a versão 4.0.0, o certificado no arquivo de associação, a página inicial, a tela informativa do WhatsApp e as imagens e URLs das duas páginas de downloads. O parâmetro opcional `--invite` cria um grupo isolado e um convite de uso único. O teste confirmou conexão WebSocket, prévia, destino Cine Club e HTTP 410 na segunda tentativa.
 

@@ -75,4 +75,21 @@ function save(group, snapshot) {
   }
   q.timer ??= setTimeout(write, 1200);
 }
-module.exports = { load, save };
+// Each code is only an index entry. The corresponding row owns its use count
+// and revocation flag, including after a restart.
+async function loadMany(names) {
+  if (!key || !names.length) return [];
+  const ids = [...new Set(names.map(hash))];
+  const result = [];
+  for (let i = 0; i < ids.length; i += 40) {
+    const query = ids.slice(i, i + 40).join(",");
+    const res = await fetch(api + "?select=id,payload&id=in.(" + query + ")", {
+      headers,
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) throw Error("Falha na leitura " + res.status);
+    for (const row of await res.json()) result.push(open(row.id, row.payload));
+  }
+  return result;
+}
+module.exports = { load, loadMany, save };

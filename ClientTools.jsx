@@ -12,8 +12,7 @@ export function Join({ toast }) {
   return (
     <>
       <p>
-        Entre com o link que seu amigo copiou em Convidar. Você sairá da sala
-        atual.
+        Cole o convite para conferir o destino antes de entrar.
       </p>
       <input
         autoFocus

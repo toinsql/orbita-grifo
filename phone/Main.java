@@ -379,8 +379,7 @@ public class Main extends Activity implements RoomLink.Listener {
             case "community":
               community = a.optJSONObject(1);
               prefs.edit().putString("group",group).apply();
-              if(pendingThread!=null){openThread(pendingThread);pendingThread=null;}
-              else if(showRooms){showRooms=false;menu();}
+              openPendingDestination();
               break;
             case "opened":
               openThread(a.optString(1));
@@ -392,18 +391,33 @@ public class Main extends Activity implements RoomLink.Listener {
               {
                 if (threadDialog == null || !conversation.equals(a.optString(1))) break;
                 JSONArray rows = a.optJSONArray(2);
-                StringBuilder text = new StringBuilder();
+                SpannableStringBuilder text = new SpannableStringBuilder();
+                int highlight = -1;
                 for (int j = 0; j < rows.length(); j++) {
                   JSONObject m = rows.optJSONObject(j);
+                  int start = text.length();
                   text.append(m.optString("name"))
                       .append("   ")
                       .append(m.optString("body"))
                       .append(m.has("file") ? " [anexo]" : "")
                       .append("\n\n");
+                  if (m.optString("mid").equals(pendingMessage)) {
+                    highlight = start;
+                    text.setSpan(new android.text.style.BackgroundColorSpan(0xff534182),
+                        start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                  }
                 }
-                history.setText(text);
-                ScrollView sc = (ScrollView) history.getParent();
-                sc.post(() -> sc.fullScroll(View.FOCUS_DOWN));
+                if (pendingMessage != null && highlight == -1) note("Mensagem indisponível.");
+                pendingMessage = null;
+                final int offset = highlight;
+                TextView target = history;
+                target.setText(text);
+                ScrollView sc = (ScrollView) target.getParent();
+                sc.post(() -> {
+                  Layout layout = target.getLayout();
+                  if (offset < 0 || layout == null) sc.fullScroll(View.FOCUS_DOWN);
+                  else sc.scrollTo(0, layout.getLineTop(layout.getLineForOffset(offset)));
+                });
                 break;
               }
             case "deck":
@@ -1325,10 +1339,44 @@ public class Main extends Activity implements RoomLink.Listener {
         "Cole o link da sala",
         "",
         500,
-        v -> incoming(Uri.parse(v.trim())));
+        v -> {
+          String value = v.trim();
+          if (value.matches("[a-zA-Z0-9_-]{16}")) value = "invite/" + value;
+          if (value.matches("(invite|server|user|call|hotel|channel|message)/[a-zA-Z0-9_-]{16}"))
+            value = home + value;
+          incoming(Uri.parse(value));
+        });
   }
   boolean showRooms;
-  String pendingThread;
+  String pendingThread, pendingMessage;
+  JSONObject pendingProfile;
+  AlertDialog invitePreview;
+  void openPendingDestination() {
+    if (community == null || link == null) return;
+    if (pendingProfile != null) {
+      JSONObject person = pendingProfile;
+      pendingProfile = null;
+      AlertDialog.Builder card = new AlertDialog.Builder(this)
+          .setTitle(person.optString("name"))
+          .setMessage(person.optString("role") + "\n" + person.optString("bio"))
+          .setNegativeButton("Fechar", null);
+      String uid = person.optString("uid");
+      if (!uid.isEmpty() && !uid.equals(community.optString("me"))) {
+        card.setPositiveButton("Mensagem direta", (d,i) -> {
+          if (link != null) link.emit("community:action",
+              obj("type","dm","ids",new JSONArray().put(uid)));
+        });
+      }
+      card.show();
+    } else if (pendingThread != null) {
+      String id = pendingThread;
+      pendingThread = null;
+      openThread(id);
+    } else if (showRooms) {
+      showRooms = false;
+      menu();
+    }
+  }
   int invitation;
   void startPage(){
     List<String> entries=new ArrayList<>();
@@ -1337,19 +1385,24 @@ public class Main extends Activity implements RoomLink.Listener {
     if(prefs.contains("group"))entries.add("Abrir último servidor");
     choose("Concord Sky",entries,i->{
       if(i==0){invite();return;}
-      if(i==1)group=UUID.randomUUID().toString();
+      group=i==1 ? UUID.randomUUID().toString() : prefs.getString("group",group);
       want=null;showRooms=true;left=false;connect();
     });
   }
   void incoming(Uri u){
     int serial=++invitation;
+    if (invitePreview != null) invitePreview.dismiss();
     if(u==null || !u.isHierarchical() || u.getFragment()!=null){note("Convite inválido.");return;}
     String path;
     if("https".equals(u.getScheme()) && RoomLink.HOST.equals(u.getAuthority())){
       path=u.getPath();
       if("/".equals(path)){
         JSONObject dest=obj("group",u.getQueryParameter("grupo"),"room",u.getQueryParameter("sala"),"ticket",u.getQueryParameter("convite"));
-        previewLink("Convite de versão anterior",()->acceptLink(dest));return;
+        if (!dest.optString("group").matches("[-a-z0-9]{8,50}") ||
+            !dest.optString("room").matches("[-a-z0-9]{1,50}")) {
+          note("Convite inválido."); return;
+        }
+        previewLink("Convite de versão anterior",()->{if(serial==invitation)acceptLink(dest);});return;
       }
     }else if("concordsky".equals(u.getScheme()))path="/"+u.getAuthority()+u.getPath();
     else{note("Use um convite do Concord Sky.");return;}
@@ -1366,22 +1419,36 @@ public class Main extends Activity implements RoomLink.Listener {
         main.post(()->{
           if(destroyed || serial!=invitation)return;
           if(accept)acceptLink(d);
-          else previewLink(d.optString("title")+" · "+d.optString("by"),()->{if(serial==invitation)requestLink(path,true,serial);});
+          else previewLink(d.optString("title")+" · "+d.optString("server")+"\nConvite de "+d.optString("by"),()->{if(serial==invitation)requestLink(path,true,serial);});
         });
-      }catch(Exception e){main.post(()->{if(!destroyed&&serial==invitation)note("Convite expirado ou indisponível.");});}
+      }catch(Exception e){main.post(()->{if(!destroyed&&serial==invitation){note("Convite expirado ou indisponível.");if(link==null)startPage();}});}
     }).start();
   }
   void previewLink(String label,Runnable yes){
-    new AlertDialog.Builder(this).setTitle(label).setMessage(room==null?"Abrir este destino?":"Sair da chamada atual e abrir este destino?").setNegativeButton("Cancelar",null).setPositiveButton("Abrir",(d,i)->yes.run()).show();
+    invitePreview = new AlertDialog.Builder(this).setTitle(label)
+        .setMessage(room==null ? "Abrir este destino?" : "Se precisar mudar de servidor ou sala, a chamada atual será encerrada. Continuar?")
+        .setNegativeButton("Cancelar",(d,i)->{if(link==null) startPage();})
+        .setOnCancelListener(d->{if(link==null) startPage();})
+        .setPositiveButton("Abrir",(d,i)->yes.run()).show();
   }
   void acceptLink(JSONObject d){
     String g=d.optString("group"),r=d.optString("room",null);
     if(!g.matches("[-a-z0-9]{8,50}") || (r!=null&&!r.matches("[-a-z0-9]{1,50}"))){note("Convite inválido.");return;}
+    String kind = d.optString("kind");
+    pendingThread = "channel".equals(kind) ? d.optString("target") :
+        "message".equals(kind) ? d.optString("thread", null) :
+        "server".equals(kind) ? "geral" : null;
+    pendingMessage = "message".equals(kind) ? d.optString("target", null) : null;
+    pendingProfile = "user".equals(kind) ? d.optJSONObject("profile") : null;
+    showRooms = r == null && pendingThread == null && pendingProfile == null;
+    if (g.equals(group) && !left && link != null && !link.done && community != null &&
+        (r == null || (room != null && r.equals(room.optString("id"))))) {
+      openPendingDestination();
+      return;
+    }
     if(link!=null)link.close();
     reset();rooms=new JSONArray();group=g;want=r;
     inviteCode=d.optString("ticket",null);
-    pendingThread="channel".equals(d.optString("kind"))?d.optString("target"):d.optString("thread",null);
-    showRooms=r==null && pendingThread==null;
     left=false;connect();
   }
 
