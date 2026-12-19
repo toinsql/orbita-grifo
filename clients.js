@@ -173,6 +173,23 @@ export async function nativeScreen() {
   (async () => {
     try {
       while (running) {
+        // Slow pulls when decoding falls behind, preserving reference frames.
+        if (decoder.decodeQueueSize > 6) {
+          await new Promise((resolve) => {
+            const resume = () => {
+              if (running && decoder.decodeQueueSize > 3) return;
+              decoder.removeEventListener("dequeue", resume);
+              clearTimeout(timeout);
+              resolve();
+            };
+            const timeout = setTimeout(() => {
+              decoder.removeEventListener("dequeue", resume);
+              resolve();
+            }, 100);
+            decoder.addEventListener("dequeue", resume);
+          });
+        }
+        if (!running) break;
         const { done, value } = await reader.read();
         if (done) break;
         split(value);

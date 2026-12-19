@@ -56,12 +56,19 @@ export function ask(text) {
   });
 }
 export function Invite({ room, toast, kind = "invite", target }) {
+  const old = socket.skyVersion === 3;
+  const [links, setLinks] = useState([]);
   const [mins, M] = useState(60),
     [uses, U] = useState(5),
     [link, L] = useState(""),
     [busy, B] = useState(false);
   useEffect(() => {
+    if (!old)
+      socket.timeout(5000).emit("links:list", (err, rows) => {
+        if (!err) setLinks(rows);
+      });
     const done = (code) => {
+      setLinks((rows) => rows.filter((x) => x.code !== code));
       if (link.endsWith("/" + code)) {
         L("");
         toast("Convite revogado");
@@ -88,7 +95,24 @@ export function Invite({ room, toast, kind = "invite", target }) {
   return (
     <div className="sky-invite">
       <p>O convite também dá acesso aos canais públicos do servidor.</p>
-      {!link ? (
+      {old && !link ? (
+        <>
+          <p>
+            O serviço ainda usa a versão anterior. Links clássicos dão acesso
+            permanente ao grupo e não têm limite de usos.
+          </p>
+          {room && !room.locked && (
+            <button
+              type="button"
+              onClick={() =>
+                L(origin + "/?grupo=" + localStorage.group + "&sala=" + room.id)
+              }
+            >
+              Gerar link clássico
+            </button>
+          )}
+        </>
+      ) : !link ? (
         <>
           <label>
             Expira em
@@ -120,6 +144,21 @@ export function Invite({ room, toast, kind = "invite", target }) {
           >
             {busy ? "Gerando…" : "Gerar convite"}
           </button>
+          {links.length > 0 && (
+            <details>
+              <summary>Convites ativos ({links.length})</summary>
+              {links.map((v) => (
+                <button
+                  key={v.code}
+                  type="button"
+                  onClick={() => L(origin + "/" + v.kind + "/" + v.code)}
+                >
+                  {v.title} · {v.code.slice(-5)} ·{" "}
+                  {v.uses < 0 ? "Sem limite" : v.uses + " usos"}
+                </button>
+              ))}
+            </details>
+          )}
         </>
       ) : (
         <>
@@ -147,12 +186,14 @@ export function Invite({ room, toast, kind = "invite", target }) {
               Compartilhar
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => socket.emit("links:revoke", link.split("/").pop())}
-          >
-            Revogar convite
-          </button>
+          {!old && (
+            <button
+              type="button"
+              onClick={() => socket.emit("links:revoke", link.split("/").pop())}
+            >
+              Revogar convite
+            </button>
+          )}
         </>
       )}
     </div>

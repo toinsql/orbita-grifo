@@ -6,6 +6,9 @@ export const socket = io(origin, {
   transports: ["websocket"],
   autoConnect: false,
 });
+socket.on("community", (data) => {
+  socket.skyVersion = data.version || 3;
+});
 const peers = new Map(),
   kinds = ["audio", "video", "video", "audio"];
 export const local = [null, null, null, null];

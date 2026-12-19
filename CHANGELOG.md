@@ -9,4 +9,10 @@
 - Fluxos de recuperação, provedores, perfil e dados de conta via Supabase. WhatsApp Premium exibe um aviso de indisponibilidade.
 - Correções no acesso à sala após banimento, nos indicadores de presença e no consumo de convites de uso único.
 
+- Controle da fila de vídeo 4K e alternativa de convite clássico para servidores anteriores.
+
+**Compatibilidade** O servidor público ainda respondia com a versão anterior na preparação desta prévia. Convites novos, Hotel simultâneo, contas e outros recursos online dependem da atualização do servidor e da configuração dos serviços. Os instaladores Windows não têm assinatura de editor. O pacote Linux x86_64 foi compilado sem teste de execução no Linux.
+
+[Capturas das telas](https://github.com/toinsql/orbita-grifo/tree/v4.0.0-preview.1/docs/screens) · [Testes e limites](https://github.com/toinsql/orbita-grifo/blob/v4.0.0-preview.1/PROGRESS.md)
+
 A prévia depende do serviço do projeto para recursos online. Não inclui um APK assinado. Consulte PROGRESS.md para conhecer os testes e limites.

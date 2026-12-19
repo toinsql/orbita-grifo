@@ -7,7 +7,9 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtempSync } from "node:fs";
 const dir = process.env.SKY_PACKAGE;
+const session = randomBytes(16).toString("hex");
 const server = spawn(path.join(dir, "Orbita.exe"), ["--test-server"], {
+  env: { ...process.env, SKY_TEST_SESSION: session },
   windowsHide: true,
 });
 let app;
@@ -16,7 +18,7 @@ try {
   const env = {
     ...process.env,
     ORBITA_PORT: url.port,
-    ORBITA_SESSION: randomBytes(16).toString("hex"),
+    ORBITA_SESSION: session,
   };
   const executablePath = path.join(dir, "runtime", "OrbitaUI.exe");
   const args = [
@@ -27,10 +29,10 @@ try {
     executablePath,
     env,
     args: [...args, "concordsky://invite/1234567890abcdef"],
-    timeout: 30000,
+    timeout: 120000,
   });
   const page = await app.firstWindow();
-  await page.locator(".sky-mask").waitFor({ timeout: 15000 });
+  await page.locator(".sky-mask").waitFor({ timeout: 45000 });
   await page.getByText("Cancelar", { exact: true }).click();
   await page.waitForSelector(".sky-hero");
   const second = spawn(

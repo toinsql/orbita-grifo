@@ -96,6 +96,23 @@ function attach(s, get) {
     save(link);
     ack({ path: "/" + kind + "/" + code, code });
   });
+  let listed = 0;
+  s.on("links:list", (ack) => {
+    const { hub, user } = get();
+    if (!hub || typeof ack !== "function" || Date.now() - listed < 250) return;
+    listed = Date.now();
+    ack(
+      [...links.values()]
+        .filter(
+          (l) =>
+            l.group === s.data.group &&
+            !expired(l) &&
+            (hub.admin() || l.creator === user.uid),
+        )
+        .slice(-80)
+        .map(({ title, kind, code, uses }) => ({ title, kind, code, uses })),
+    );
+  });
   s.on("links:revoke", (code) => {
     const l = links.get(code),
       { hub, user } = get();

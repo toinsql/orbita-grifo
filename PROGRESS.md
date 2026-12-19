@@ -15,9 +15,18 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 | 14 · Cinema | Testado parcialmente | Inspeção visual dos dez ambientes e 18 lugares. Nove cenários ainda compartilham um atlas |
 | 15 · Bots | Testado parcialmente | Controle, filas, playlists, identificação de live por link e busca. Player do YouTube substituído nos testes. Catálogos adicionais e letras pendentes |
 | 16–18 · Conversas | Testado parcialmente | Upload HTTP em dois blocos, enquete e DM. Falta armazenamento durável de mídia, API de GIFs, packs, soundboard licenciada e teste de voz gravada |
-| 19–20 · Configurações e desempenho | Em desenvolvimento | Teste de microfone e permissões. Sem benchmark de RAM ou FPS, sem validação em hardware móvel |
+| 19–20 · Configurações e desempenho | Em desenvolvimento | Teste de microfone e permissões. Medição de heap JS e decodificação sintética abaixo. RAM total, FPS sustentados e hardware móvel pendentes |
 | 21–22 · Serviços e atualização | Em desenvolvimento | SQL aditivo e verificação de versão. Falta validar Supabase, migração, sessões e atualização assinada |
 | 23–24 · Distribuição | Em desenvolvimento | Web, Rust Windows, Lite e Linux compilados. APK compilado sem assinatura. Certificado público conferido no APK legado. A chave privada de atualização não está no projeto |
+
+## Evidências locais da prévia 1
+
+[Início](docs/screens/home-1366.png) · [Celular emulado](docs/screens/home-390.png) · [Chat](docs/screens/chat.png) · [Hotel](docs/screens/hotel.png) · [Cinema](docs/screens/cine.png) · [Dez ambientes](docs/screens/scenes.png)
+
+- npm test passou nos testes de salas, mídia, bots, API e interface. O desktop Windows empacotado passou na abertura a frio, cancelamento, segunda instância e prévia de convite com servidor de teste. Não foi verificado o clique pelo sistema operacional após instalação. O Linux foi compilado em Windows e não executado.
+- benchmark.mjs mede o Cine Club ocioso a 1366 × 768, com três amostras de quatro segundos por versão. A mediana de tempo em tarefas passou de 20 para 16 ms e a memória do heap JavaScript subiu de 5,22 para 6,27 MiB. A amostra é pequena e não mede RAM total.
+- Em 4K sintético H.264, a recepção passou de 148 para 229 dos 240 quadros após ajuste da fila. A última execução levou 3,21 s. Não há comprovação de 120 FPS sustentados.
+- Na verificação pública durante a preparação da prévia, o servidor anterior respondeu 404 em /api/version. Recursos de servidor 4.0 dependem do deploy e da configuração dos serviços.
 
 ## Retomada
 

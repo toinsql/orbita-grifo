@@ -111,6 +111,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
         seq,
       }));
     return {
+      version: 4,
       me: to,
       name: g.name,
       members,

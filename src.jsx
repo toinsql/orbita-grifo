@@ -386,6 +386,8 @@ function App() {
   };
   useEffect(() => {
     const outgoing = async (e) => {
+      if (socket.skyVersion === 3)
+        return toast("Chamadas privadas aguardam a atualização do servidor.");
       if (!active || (await ask("Sair da chamada atual e ligar?")))
         socket.emit("private:call", e.detail);
     };

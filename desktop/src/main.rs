@@ -213,7 +213,7 @@ fn main() {
     let session = Arc::new(Session {
         host,
         token: if headless {
-            String::new()
+            env::var("SKY_TEST_SESSION").unwrap_or_default()
         } else {
             credential()
         },
