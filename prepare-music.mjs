@@ -1,10 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-if (
-  process.env.VITE_CLIENT === "desktop" ||
-  existsSync(".music/yt_dlp/__init__.py")
-)
+if (existsSync(".music/package.zip") && existsSync(".music/yt_dlp/__init__.py"))
   process.exit(0);
 const wheel =
   "https://files.pythonhosted.org/packages/c8/b0/648ddb4e9c0a03af66f85e363f8034def1ca281c48e73118238e00676299/yt_dlp-2026.12.12-py3-none-any.whl";

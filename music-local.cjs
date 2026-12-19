@@ -1,8 +1,7 @@
 // Optional host UI. Only the person using this browser can choose audio to send.
 process.env.ORBIT_LOCAL_AUDIO = "1";
 const express = require("express"),
-  app = express(),
-  music = require("./music.cjs");
+  app = express();
 const host = "127.0.0.1:34781";
 const html = () =>
   require("node:fs")
@@ -23,35 +22,12 @@ app.post("/local/music", express.json({ limit: "3kb" }), async (req, res) => {
   if (req.headers.origin !== "http://" + host || !req.is("application/json"))
     return res.sendStatus(403);
   try {
-    const { query, id } = req.body;
-    if (typeof query === "string" && query.trim() && query.length <= 500)
-      return res.json(
-        await music.search(query.trim(), require("./deck.cjs").parse),
-      );
-    if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{11}$/.test(id))
-      return res.sendStatus(400);
-    const song = await music.audio(id);
-    if (song.ext !== "m4a") return res.sendStatus(415);
-    const upstream = await fetch(song.url, {
-      redirect: "error",
-      headers: { Range: "bytes=0-" },
-      signal: AbortSignal.timeout(60000),
-    });
-    const size = Number(upstream.headers.get("content-length"));
-    if (
-      !upstream.ok ||
-      !size ||
-      size > 12582912 ||
-      !upstream.headers.get("content-type")?.startsWith("audio/mp4")
-    ) {
-      await upstream.body?.cancel();
-      return res.sendStatus(size > 12582912 ? 413 : 502);
-    }
-    res.type("audio/mp4").set("Content-Length", String(size));
-    await require("node:stream/promises").pipeline(
-      require("node:stream").Readable.fromWeb(upstream.body),
-      res,
+    const { data, result, status } = await require("./music-request.cjs")(
+      req.body,
     );
+    if (status) return res.sendStatus(status);
+    if (result) return res.json(result);
+    res.type("audio/mp4").send(Buffer.from(data));
   } catch {
     if (!res.headersSent) res.sendStatus(502);
     else res.destroy();

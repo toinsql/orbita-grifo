@@ -111,6 +111,22 @@ function setup() {
     },
   );
   const trusted = (wc, url) => wc === win?.webContents && local(url);
+  const hasMusic = require("node:fs").existsSync(
+    path.join(__dirname, "music-request.cjs"),
+  );
+  ipcMain.handle("orbit:music", async (e, request) => {
+    if (
+      !hasMusic ||
+      e.senderFrame !== win?.webContents.mainFrame ||
+      !trusted(e.sender, e.senderFrame.url)
+    )
+      return { status: 403 };
+    try {
+      return await require("./music-request.cjs")(request);
+    } catch {
+      return { status: 502 };
+    }
+  });
   ses.setPermissionCheckHandler(
     (wc, perm, url, details) =>
       trusted(wc, url) &&
@@ -281,12 +297,31 @@ function setup() {
     win = null;
     app.quit();
   });
-  win.loadURL(origin + "/").catch((e) => {
-    dialog.showErrorBox(
-      "Orbit",
-      "Não foi possível abrir o aplicativo. " + e.message,
-    );
-    app.quit();
-  });
+  const window = win;
+  async function loadHome() {
+    for (const delay of [0, 400, 1200]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (window.isDestroyed()) return;
+      try {
+        await window.loadURL(origin + "/");
+        return;
+      } catch (e) {
+        if (window.isDestroyed()) return;
+        const transient =
+          [-15, -100, -101, -102, -103, -118, -324].includes(e.errno) ||
+          /^ERR_(SOCKET_NOT_CONNECTED|CONNECTION_(ABORTED|CLOSED|RESET|REFUSED|TIMED_OUT)|EMPTY_RESPONSE)$/.test(
+            e.code,
+          );
+        if (delay !== 1200 && transient) continue;
+        dialog.showErrorBox(
+          "Orbit",
+          "Não foi possível abrir o aplicativo. " + e.message,
+        );
+        app.quit();
+        return;
+      }
+    }
+  }
+  loadHome();
 }
 app.whenReady().then(setup);

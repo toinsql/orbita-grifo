@@ -143,8 +143,8 @@ fn native(mut socket: TcpStream, session: &Session) {
     let _ = child.wait();
 }
 fn serve(mut socket: TcpStream, state: Arc<Session>) -> std::io::Result<()> {
-    socket.set_read_timeout(Some(Duration::from_secs(4)))?;
-    socket.set_write_timeout(Some(Duration::from_secs(3)))?;
+    socket.set_read_timeout(Some(Duration::from_secs(15)))?;
+    socket.set_write_timeout(Some(Duration::from_secs(15)))?;
     let mut lines = BufReader::new((&socket).take(16384)).lines();
     let Some(Ok(first)) = lines.next() else {
         return Ok(());

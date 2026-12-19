@@ -57,6 +57,19 @@ export function SearchMusic({ send, done, me }) {
     pick = useRef(),
     timerStart = useRef();
   async function localRequest(request) {
+    if (window.orbitaDesktop?.music) {
+      const { status, data, result } =
+        await window.orbitaDesktop.music(request);
+      if (status)
+        throw Error(
+          status === 413
+            ? "A faixa ultrapassa o limite de 12 MB."
+            : "Não foi possível abrir esse áudio no aplicativo.",
+        );
+      return result
+        ? Response.json(result)
+        : new Response(data, { headers: { "Content-Type": "audio/mp4" } });
+    }
     const response = await fetch("/local/music", {
       method: "POST",
       body: JSON.stringify(request),

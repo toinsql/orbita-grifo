@@ -1,8 +1,9 @@
 export const desktop = import.meta.env.VITE_CLIENT === "desktop";
 export const phone = import.meta.env.VITE_CLIENT === "android";
 export const musicLocal =
-  location.host === "127.0.0.1:34781" &&
-  !!document.querySelector('meta[name="orbit-local-music"]');
+  (desktop && !!window.orbitaDesktop?.music) ||
+  (location.host === "127.0.0.1:34781" &&
+    !!document.querySelector('meta[name="orbit-local-music"]'));
 export const origin =
   desktop || phone || musicLocal
     ? "https://orbita-grifo.onrender.com"

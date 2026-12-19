@@ -10,6 +10,12 @@ O executável Rust incorpora a interface de dist, atende às requisições da ja
 
 Depois de compilar os dois binários no Linux, execute `OUT=/caminho/para/pasta-nova bash desktop/package.sh`. Use NSIS 3.11, curl, unzip, zip, tar e Python 3. O script verifica os hashes dos arquivos do Electron, preserva as licenças e cria os arquivos portáteis e o instalador. O binário Rust sozinho requer os arquivos em runtime.
 
+## Áudio do aplicativo completo
+
+Execute `node prepare-music.mjs` na raiz antes de empacotar. Os scripts de desktop usam `desktop/music_runtime.py` para incluir o resolvedor e seu aviso de licença. A edição Windows inclui a distribuição incorporável do Python 3.13.13, com verificação SHA-256. A edição Linux usa /usr/bin/python3, versão 3.10 ou superior. Consulte os arquivos python/LICENSE.txt e yt-dlp-LICENSE.txt no pacote Windows.
+
+Em uma máquina Windows, defina SKY_PACKAGE para a pasta que contém Orbita.exe. O comando `node desktop-test.mjs --public --music` usa uma sala nova do serviço público para testar a entrada por convite e a reprodução sem imagem. `node desktop-upgrade-test.mjs caminho-anterior caminho-atual` verifica a passagem da prévia 3 para a 4 em um perfil isolado.
+
 ## Android
 
 Para gerar outro APK em Linux, configure ANDROID_WORK como caminho absoluto contendo as pastas android-15 dos Build Tools 35 e android-35 do SDK, além de ecj-3.39.0.jar, okhttp-3.12.13.jar, okio-1.17.5.jar e uma chave própria signing.jks com senha em pass. Mantenha esses dois últimos arquivos fora do projeto. Use Java 21, zip e `bash phone/build.sh`. O resultado fica em phone/out/Orbita.apk. Uma assinatura diferente exige desinstalar a versão anterior antes de instalar a nova.

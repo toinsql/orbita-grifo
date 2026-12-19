@@ -38,6 +38,7 @@ if (process.isMainFrame) {
     }
   });
   contextBridge.exposeInMainWorld("orbitaDesktop", {
+    music: (request) => ipcRenderer.invoke("orbit:music", request),
     openDownloads: () => ipcRenderer.send("sky:downloads"),
     forgetMedia: () => ipcRenderer.send("sky:forget"),
     onLink(listener) {

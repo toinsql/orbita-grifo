@@ -23,6 +23,7 @@ for os in win32 linux; do
   mkdir -p "$app/runtime/resources/app"
   unzip -q "$out/$archive" -d "$app/runtime" -x resources/default_app.asar
   cp ui/* "$app/runtime/resources/app/"
+  python3 music_runtime.py "$app/runtime/resources/app" "$os"
   cp ../GUIA.md "$app/"
   if [ "$os" = win32 ]; then
     mv "$app/runtime/electron.exe" "$app/runtime/OrbitaUI.exe"

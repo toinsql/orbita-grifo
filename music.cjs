@@ -12,8 +12,15 @@ async function resolve(key, args, ttl) {
   if (entry?.until > Date.now()) return entry.data;
   if (jobs.has(key)) return jobs.get(key);
   if (jobs.size >= 3) throw Error("busy");
+  const embedded = process.versions.electron;
   const work = promisify(execFile)(
-    process.platform === "win32" ? "python" : "python3",
+    process.platform === "win32"
+      ? embedded
+        ? path.join(__dirname, "python", "python.exe")
+        : "python"
+      : embedded
+        ? "/usr/bin/python3"
+        : "python3",
     [
       "-X",
       "utf8",
@@ -39,12 +46,15 @@ async function resolve(key, args, ttl) {
     ],
     {
       windowsHide: true,
-      timeout: process.env.ORBIT_LOCAL_AUDIO === "1" ? 50000 : 26000,
+      timeout:
+        embedded || process.env.ORBIT_LOCAL_AUDIO === "1" ? 50000 : 26000,
       maxBuffer: 300000,
       env: {
         PATH: process.env.PATH,
         SystemRoot: process.env.SystemRoot || "",
-        PYTHONPATH: path.join(__dirname, ".music"),
+        PYTHONPATH: embedded
+          ? path.join(__dirname, "yt-dlp.zip")
+          : path.join(__dirname, ".music"),
         PYTHONUTF8: "1",
       },
     },

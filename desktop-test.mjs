@@ -14,6 +14,7 @@ const server = spawn(path.join(dir, "Orbita.exe"), ["--test-server"], {
 });
 let app, client, keepAlive;
 const live = process.argv.includes("--public");
+const music = process.argv.includes("--music");
 let group,
   uri = "concordsky://call/abcdefghijklmnop";
 
@@ -126,7 +127,7 @@ try {
     await once(client, "community", { signal: AbortSignal.timeout(60000) });
     const link = await client.timeout(15000).emitWithAck("links:create", {
       kind: "call",
-      room: "cine",
+      room: music ? "chill" : "cine",
       uses: 1,
       mins: 15,
     });
@@ -152,7 +153,7 @@ try {
   assert.equal(app.windows().length, 1);
   if (live) {
     await page
-      .getByRole("heading", { name: "Cine Club" })
+      .getByRole("heading", { name: music ? "Call geral" : "Cine Club" })
       .waitFor({ timeout: 45000 });
     assert(
       await app.evaluate(({ BrowserWindow }) => {
@@ -169,6 +170,40 @@ try {
         .first()
         .waitFor({ state: "attached" });
     assert.equal(await page.locator("video").count(), 0);
+    if (music) {
+      page.setDefaultTimeout(80000);
+      await page.getByTitle("Bots de música e vídeo").click();
+      await page.getByTitle("Bot de música").click();
+      await page.locator(".local-media-help").waitFor();
+      await page
+        .locator("#music-links")
+        .fill("https://music.youtube.com/watch?v=sMcWOaJFuw0");
+      await page.getByText("Buscar músicas", { exact: true }).click();
+      const song = page.locator(".song-option button[title]");
+      await page
+        .locator(".song-option button[title],.sky-deck [role=alert]")
+        .first()
+        .waitFor();
+      console.log((await page.locator(".sky-deck").innerText()).slice(0, 340));
+      assert.match(await song.getAttribute("title"), /Carefree/);
+      await song.click();
+      await page.waitForFunction(
+        () =>
+          document.querySelector(".track-wave audio")?.currentTime > 1 ||
+          document.querySelector(".sky-deck [role=alert]"),
+      );
+      assert.equal(
+        await page.locator(".sky-deck iframe,.sky-deck video").count(),
+        0,
+      );
+      const track = page.locator(".track-wave audio");
+      assert.ok(
+        await track.count(),
+        await page.locator(".sky-deck").innerText(),
+      );
+      assert.ok(await track.evaluate((a) => a.duration > 200 && !a.muted));
+      console.log("Desktop: native music resolved and playing without video");
+    }
     console.log(
       "Desktop: restored minimized window, redeemed public invite, mic and camera off",
     );

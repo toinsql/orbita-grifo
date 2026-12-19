@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tarfile
 import zipfile
+from music_runtime import stage_music
 
 root = Path(__file__).resolve().parents[1]
 cache, out = (Path(arg).resolve() for arg in sys.argv[1:])
@@ -33,6 +34,7 @@ def stage(os_name):
             if entry.filename != "resources/default_app.asar":
                 bundle.extract(entry, runtime)
     shutil.copytree(root / "desktop/ui", runtime / "resources/app")
+    stage_music(runtime / "resources/app", os_name=="win")
     shutil.copyfile(root / "GUIA.md", app / "GUIA.md")
     if os_name == "linux":
         (runtime / "electron").rename(runtime / "orbita-ui")

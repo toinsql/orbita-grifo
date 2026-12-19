@@ -1,3 +1,9 @@
+# Orbit 4.0.2 · Prévia 4
+
+- A edição completa para Windows inclui o mecanismo de busca e reprodução de áudio. A versão Linux usa o Python 3.10 ou superior instalado no sistema. A edição Lite mantém as funções anteriores.
+- A janela tenta reabrir a interface quando uma conexão local falha na partida. O serviço local tolera respostas mais lentas na inicialização.
+- As sessões de música usam a mesma fila da web. Os participantes ouvem apenas o áudio no Orbit Música e o vídeo fica no Orbit Vídeo.
+
 # Orbit · Música local e fila
 
 - A interface do Orbit Música permite buscar pelo nome ou por link. As versões aparecem com imagem, título, artista, duração e fonte. Vídeo fica no bot de vídeo.

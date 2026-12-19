@@ -10,7 +10,7 @@ const platforms = [
     "Windows",
     "Orbit-Setup.exe",
     "Windows 10 ou 11 · x64",
-    "Execute o instalador para usar chamadas, Hotel e cinema.",
+    "Inclui Orbit Música. Escolha uma faixa por nome ou link e compartilhe só o áudio com a chamada.",
   ],
   [
     "lite",
@@ -24,7 +24,7 @@ const platforms = [
     "Linux",
     "Orbit-Linux.tar.gz",
     "Linux x64 · ambiente gráfico",
-    "Extraia a pasta e execute ./Orbita. Para abrir links, execute ./protocol.sh install.",
+    "Extraia e execute ./Orbita. Para buscar música, use Python 3.10 ou superior. Para abrir links, execute ./protocol.sh install.",
   ],
 ];
 const asset = (name) => {
@@ -55,7 +55,7 @@ h1{font-size:clamp(36px,5vw,64px);line-height:1.08;letter-spacing:-.045em;margin
 <div class="actions"><a id="web" href="${web}/">Usar na web</a><a href="concordsky://open">Abrir aplicativo instalado</a></div></div>
 <a href="/home-1366.png"><img alt="Início do Orbit" src="/home-1366.png"></a></header>
 <h2>Escolha sua versão</h2>
-<p>A edição completa inclui busca por Ctrl + K e painéis ajustáveis. O uso de sons compartilhados, pacotes de mídia e permissões avançadas depende da versão do servidor.</p><section>${platforms
+<p>A edição completa permite iniciar músicas na chamada. Convidados podem ouvir pelo site. O áudio depende da disponibilidade da fonte e tem limite de 12 MB por faixa temporária.</p><section>${platforms
     .map(([id, name, file, req, how]) => {
       const f = asset(file);
       return `<article id="${id}"><h3>${name}</h3><small>${req}</small><p>${how}</p><a href="${f.browser_download_url}">Baixar · ${(f.size / 1048576).toFixed(1).replace(".", ",")} MiB</a><details><summary>SHA-256</summary><code>${f.digest.slice(7)}</code></details></article>`;
