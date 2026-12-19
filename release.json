@@ -1,29 +1,29 @@
 {
   "assets": [
     {
-      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.5/Orbit-Linux.tar.gz",
-      "digest": "sha256:8905b6218306f606fd8a35e04a16f08d2aa81a863ff2e29d0f3bb88fd5478278",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.6/Orbit-Linux.tar.gz",
+      "digest": "sha256:3239cfa306d2c6ab43e5f22e6c6ec0fa729ef93818d9d69dea6d0934f2b5630a",
       "name": "Orbit-Linux.tar.gz",
-      "size": 143581120
+      "size": 143581497
     },
     {
-      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.5/Orbit-Lite-Setup.exe",
-      "digest": "sha256:f16691ca2d5d4f3288e5380412b614060d637da2f905e638d513f63be418d784",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.6/Orbit-Lite-Setup.exe",
+      "digest": "sha256:6dc2d9c246b6fbad446e7a78eaa22c9702d4d8e7cc79043477a0e76b4cfd4236",
       "name": "Orbit-Lite-Setup.exe",
-      "size": 6208802
+      "size": 6208980
     },
     {
-      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.5/Orbit-Setup.exe",
-      "digest": "sha256:7919b41af4a98311c511a06a381727ac9b7f532e4ce9a7de63cf5c716dcefc05",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.6/Orbit-Setup.exe",
+      "digest": "sha256:d45ecafae0b46796c3f4662c33d45a195d0dbf7b9e12a3ae657578f08c0208bf",
       "name": "Orbit-Setup.exe",
-      "size": 187471087
+      "size": 187471068
     },
     {
-      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.5/SHA256SUMS.txt",
-      "digest": "sha256:c31a336ef42492fab4a6a47f995e41e4666cdbef28a6f16faa20252ae4861e66",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.6/SHA256SUMS.txt",
+      "digest": "sha256:aaf782b349d17fb40a30de60611a75f4c69b95c45ad986f3989c08bb3d133bcd",
       "name": "SHA256SUMS.txt",
       "size": 254
     }
   ],
-  "tag_name": "v4.0.2-preview.5"
+  "tag_name": "v4.0.2-preview.6"
 }
