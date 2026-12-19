@@ -13,6 +13,7 @@ import {
   Trash2,
   X,
   ChevronUp,
+  ListStart,
   ArrowUp,
   ArrowDown,
   Save,
@@ -349,7 +350,7 @@ export function Deck({ deck, toast, me, admin }) {
             <div className="deck-now">
               <b>{song.title}</b>
               <small>
-                {song.provider} · {song.by}
+                {song.audioFormat || song.provider} · {song.by}
               </small>
             </div>
             {listen && !video && !youtube && (
@@ -492,7 +493,7 @@ export function Deck({ deck, toast, me, admin }) {
                   </Control>
                 </div>
                 {kind === "music" ? (
-                  <SearchMusic send={send} done={() => B("queue")} />
+                  <SearchMusic me={me} send={send} done={() => B("queue")} />
                 ) : (
                   <form
                     onSubmit={(e) => {
@@ -559,16 +560,45 @@ export function Deck({ deck, toast, me, admin }) {
                   Use os controles do bot para todos. O volume é individual.
                 </p>
                 {q.map((x, i) => (
-                  <div key={x.id} className="deck-row">
+                  <div
+                    key={x.id}
+                    className="deck-row"
+                    draggable={i > 0 && (!x.exclusive || x.owner === me)}
+                    onDragStart={(e) =>
+                      e.dataTransfer.setData("application/x-orbit-track", x.id)
+                    }
+                    onDragOver={(e) => {
+                      if (i > 0) e.preventDefault();
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const id = e.dataTransfer.getData(
+                        "application/x-orbit-track",
+                      );
+                      if (
+                        i > 0 &&
+                        q.some((row, n) => n > 0 && row.id === id && n !== i)
+                      )
+                        send("move", { id, to: i });
+                    }}
+                  >
                     <span>{i || "▶"}</span>
                     <div>
                       <b>{x.title}</b>
                       <small>
-                        {x.provider} · {x.by}
+                        {x.audioFormat || x.provider} · {x.by}
                       </small>
                     </div>
                     {!!i && (
                       <>
+                        {i > 1 && (
+                          <Control
+                            label="Tocar a seguir"
+                            onClick={() => send("move", { id: x.id, to: 1 })}
+                          >
+                            <ListStart />
+                          </Control>
+                        )}
                         <Control
                           label="Subir"
                           disabled={i === 1}

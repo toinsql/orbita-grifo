@@ -55,7 +55,8 @@
   opacity: 0.4;
 }
 .sky-deck button[aria-pressed="true"],
-.sky-deck .deck-add {
+.sky-deck .deck-add,
+.sky-deck button.deck-add:hover {
   background: var(--brand);
   color: var(--on-brand);
 }
@@ -411,4 +412,87 @@
 .sky-deck #music-links {
   width: 100%;
   min-width: 0;
+}
+
+.sky-deck .local-media-help {
+  white-space: normal;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+.sky-deck .song-option {
+  gap: 10px;
+  padding: 12px 0;
+}
+.song-option img {
+  border-radius: 7px;
+  object-fit: cover;
+  background: #131722;
+  flex: none;
+}
+.sky-deck .song-option > div b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.song-option small {
+  margin-top: 3px;
+}
+.song-option button {
+  background: #79d4ff17;
+  color: var(--brand-bright);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.song-option button span {
+  width: auto;
+  color: inherit;
+  font-size: 12px;
+}
+@media (max-width: 440px) {
+  .song-option button span {
+    display: none;
+  }
+  .song-option button {
+    width: 42px;
+    min-height: 42px;
+  }
+}
+
+.song-library {
+  margin: 8px 0;
+}
+.song-saved {
+  max-height: 240px;
+  overflow: auto;
+}
+.song-saved > div {
+  display: flex;
+  align-items: center;
+}
+.song-saved > div button:first-child {
+  display: block;
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+}
+.song-saved b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sky-deck .song-option button[aria-pressed="false"] {
+  background: transparent;
+  color: #bac4cb;
+}
+.deck-row[draggable="true"] {
+  cursor: grab;
+}
+@media (max-width: 440px) {
+  .sky-deck .song-option {
+    gap: 5px;
+  }
 }

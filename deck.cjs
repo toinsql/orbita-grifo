@@ -107,11 +107,13 @@ function attach(io, s, get) {
       if (n !== serial || get().room !== room) return;
       choices = result.items;
       report(result);
-    } catch {
-      if (n === serial)
+    } catch (e) {
+      if (n === serial && get().room === room)
         report({
           error:
-            "O YouTube não disponibilizou esta busca ou faixa. Tente outro título ou envie um MP3.",
+            e.message === "login"
+              ? "O YouTube pediu verificação ao servidor. Use o Orbit Música local no PC ou envie um arquivo de áudio."
+              : "O YouTube não disponibilizou esta busca ou faixa. Tente outro título ou envie um arquivo de áudio.",
         });
     }
   });
@@ -160,16 +162,20 @@ function attach(io, s, get) {
             "Para compartilhar só áudio, use o Orbit Música na web. Para exibir o YouTube, use o bot de vídeo.",
         });
       case "file": {
-        if (q.length >= 60 || !uploads.accept(s, room, v.id))
-          return fail("Não foi possível anexar o MP3.");
+        const audioFormat = q.length < 60 && uploads.accept(s, room, v.id);
+        if (!audioFormat) return fail("Não foi possível anexar o MP3.");
         push([
           {
             provider: "MP3",
+            audioFormat,
             kind: "music",
             source: v.id,
             duration: Math.max(1, Math.min(Number(v.duration) || 1, 86400)),
             title: String(v.title || "Faixa local").slice(0, 80),
-            artist: user.name,
+            artist:
+              typeof v.artist === "string" && v.artist.trim()
+                ? v.artist.trim().slice(0, 60)
+                : user.name,
           },
         ]);
         break;

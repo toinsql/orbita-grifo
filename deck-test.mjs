@@ -27,7 +27,7 @@ const wait = (s, event = "deck") =>
   Promise.race([
     once(s, event),
     new Promise((_, fail) =>
-      setTimeout(() => fail(Error(event)), 8000).unref(),
+      setTimeout(() => fail(Error(event)), remote ? 35000 : 8000).unref(),
     ),
   ]);
 async function join(room) {
@@ -97,7 +97,7 @@ try {
   const [more] = await both();
   assert.deepEqual(
     more.queue.map((x) => x.provider),
-    ["YouTube", "Audius", "Audius", "Audius"],
+    ["YouTube", ...Array(3).fill(remote ? "YouTube Music" : "Audius")],
   );
   a.emit("deck", { op: "shuffle" });
   const [shuffled] = await both();

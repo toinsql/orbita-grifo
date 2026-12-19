@@ -39,7 +39,7 @@ async function resolve(key, args, ttl) {
     ],
     {
       windowsHide: true,
-      timeout: 26000,
+      timeout: process.env.ORBIT_LOCAL_AUDIO === "1" ? 50000 : 26000,
       maxBuffer: 300000,
       env: {
         PATH: process.env.PATH,
@@ -67,8 +67,11 @@ async function resolve(key, args, ttl) {
           : e.killed
             ? "timeout"
             : String(e.code);
-      const detail = /requested format|no formats|HTTP Error \d+|IP address|timeout|timed out|certificate|unable to download|not available|challenge|429|configuration|confirm your age|private video|no video formats|blocked|geo.restricted|not a bot/i.exec(e.stderr)?.[0]||"unknown";
-      console.warn("Public music request failed", reason,detail);
+      const detail =
+        /requested format|no formats|HTTP Error \d+|IP address|timeout|timed out|certificate|unable to download|not available|challenge|429|configuration|confirm your age|private video|no video formats|blocked|geo.restricted|not a bot/i.exec(
+          e.stderr,
+        )?.[0] || "unknown";
+      console.warn("Public music request failed", reason, detail);
       throw Error(reason);
     })
     .finally(() => jobs.delete(key));
@@ -97,16 +100,35 @@ async function audio(id) {
   return data;
 }
 async function search(query, parse) {
-  const link = /^https?:/i.test(query) ? parse(query) : null;
-  if (/^https?:/i.test(query) && link?.provider !== "YouTube")
+  const requested = /^https?:/i.test(query) ? new URL(query) : null;
+  const list = requested?.searchParams.get("list");
+  const playlist =
+    requested &&
+    /^https:\/\/(?:(?:www|music|m)\.)?youtube\.com\/playlist\?/i.test(query) &&
+    /^[A-Za-z0-9_-]{10,96}$/.test(list || "");
+  const link = requested && !playlist ? parse(query) : null;
+  if (requested && !playlist && link?.provider !== "YouTube")
     throw Error("link");
-  const rows = link
-    ? [await audio(link.source)]
-    : await resolve(
-        "find/" + query,
-        ["--flat-playlist", "--", "ytsearch10:" + query],
+  const rows = playlist
+    ? await resolve(
+        "list/" + list,
+        [
+          "--flat-playlist",
+          "--yes-playlist",
+          "--playlist-end",
+          "40",
+          "--",
+          "https://www.youtube.com/playlist?list=" + list,
+        ],
         180000,
-      );
+      )
+    : link
+      ? [await audio(link.source)]
+      : await resolve(
+          "find/" + query,
+          ["--flat-playlist", "--", "ytsearch10:" + query],
+          180000,
+        );
   const items = rows
     .filter(
       (x) =>
@@ -115,9 +137,14 @@ async function search(query, parse) {
         x.duration <= 86400 &&
         x.live_status !== "is_live",
     )
-    .slice(0, 8)
+    .slice(0, playlist ? 40 : 8)
     .map((x) => ({
       source: x.id,
+      cover: "https://i.ytimg.com/vi/" + x.id + "/default.jpg",
+      version:
+        /\b(remix|cover|live|ao vivo|sped up|slowed|karaoke|nightcore|instrumental|acoustic|acústico|extended)\b/i.exec(
+          x.title,
+        )?.[0] || "",
       kind: "music",
       provider: "YouTube Music",
       title: String(x.title).slice(0, 110),
@@ -125,7 +152,14 @@ async function search(query, parse) {
       duration: Math.round(x.duration),
       url: "https://music.youtube.com/watch?v=" + x.id,
     }));
-  return { items, title: link ? "Faixa do link" : "Resultados" };
+  return {
+    items,
+    title: playlist
+      ? "Playlist · até 40 faixas"
+      : link
+        ? "Faixa do link"
+        : "Resultados",
+  };
 }
 function register(d) {
   if (d.queue[0]?.provider !== "YouTube Music") return;
@@ -157,15 +191,13 @@ function routes(app) {
         cache.delete("stream/" + id);
         throw Error("stream");
       }
-      res
-        .status(upstream.status)
-        .set({
-          "Content-Type": mime,
-          "Cache-Control": "private, no-store",
-          "Accept-Ranges": "bytes",
-          "Access-Control-Allow-Origin": "*",
-          "X-Content-Type-Options": "nosniff",
-        });
+      res.status(upstream.status).set({
+        "Content-Type": mime,
+        "Cache-Control": "private, no-store",
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Origin": "*",
+        "X-Content-Type-Options": "nosniff",
+      });
       for (const name of ["content-range", "content-length"])
         if (upstream.headers.has(name))
           res.set(name, upstream.headers.get(name));

@@ -1,23 +1,112 @@
 import React, { useRef, useState, useEffect } from "react";
-import { origin } from "./clients";
+import { origin, musicLocal } from "./clients";
 import { socket } from "./call";
-import { Search, Plus, FileAudio } from "lucide-react";
+import { Search, Plus, FileAudio, Heart, History } from "lucide-react";
 export const duration = (n) =>
   Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
-export function SearchMusic({ send, done }) {
+function stored(key) {
+  try {
+    const rows = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(rows)
+      ? rows
+          .filter(
+            (x) =>
+              x &&
+              typeof x.title === "string" &&
+              typeof x.artist === "string" &&
+              /^[a-zA-Z0-9_-]{11}$/.test(x.source),
+          )
+          .slice(0, 50)
+      : [];
+  } catch {
+    return [];
+  }
+}
+function saveSong(key, x, remove = false) {
+  const next = stored(key).filter((row) => row.source !== x.source);
+  if (!remove)
+    next.unshift({ title: x.title, artist: x.artist, source: x.source });
+  try {
+    localStorage.setItem(key, JSON.stringify(next.slice(0, 50)));
+  } catch {}
+  return next.slice(0, 50);
+}
+export function SearchMusic({ send, done, me }) {
+  const savedKey = "orbit:songs:" + me,
+    recentKey = "orbit:history:" + me;
+  const [saved, save] = useState(() => stored(savedKey)),
+    [recent, setRecent] = useState(() => stored(recentKey));
+  const [library, setLibrary] = useState("");
+  const form = useRef();
+  function favorite(x) {
+    return saved.some((row) => row.source === x.source);
+  }
+  function toggleFavorite(x) {
+    save(saveSong(savedKey, x, favorite(x)));
+  }
+  function reopen(x) {
+    setLibrary("");
+    Q("https://music.youtube.com/watch?v=" + x.source);
+    requestAnimationFrame(() => form.current?.requestSubmit());
+  }
   const [q, Q] = useState(""),
     [result, R] = useState(),
-    [busy, B] = useState(false);
+    [busy, B] = useState(false),
+    [stage, setStage] = useState("");
   const id = useRef(),
     pick = useRef(),
     timerStart = useRef();
-  async function upload(file) {
+  async function localRequest(request) {
+    const response = await fetch("/local/music", {
+      method: "POST",
+      body: JSON.stringify(request),
+      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(65000),
+    });
+    if (!response.ok)
+      throw Error(
+        response.status === 413
+          ? "A faixa ultrapassa o limite de 12 MB."
+          : "Não foi possível abrir esta faixa. Escolha outra versão.",
+      );
+    return response;
+  }
+  async function choose(x) {
+    if (!musicLocal) {
+      send("select", { source: x.source });
+      saveSong(recentKey, x);
+      done();
+      return;
+    }
+    const roomSocket = socket.id;
+    setStage("Preparando áudio…");
+    B(true);
+    try {
+      const response = await localRequest({ id: x.source });
+      const blob = await response.blob();
+      if (roomSocket !== socket.id || !pick.current || !socket.connected)
+        throw Error("A chamada mudou. Escolha a faixa de novo.");
+      await upload(
+        new File([blob], x.title + ".m4a", { type: "audio/mp4" }),
+        x.artist,
+        x,
+      );
+    } catch (e) {
+      R({ error: e.message });
+    } finally {
+      B(false);
+      setStage("");
+    }
+  }
+  async function upload(file, artist, entry) {
     if (!file) return;
+    const sender = socket.id;
+    setStage("Enviando áudio…");
     B(true);
     R(null);
     try {
       if (file.size > 12 * 1024 * 1024)
-        throw Error("Escolha um MP3 de até 12 MB.");
+        throw Error("Escolha um MP3 ou M4A de até 12 MB.");
       const audio = new Audio(),
         url = URL.createObjectURL(file);
       let seconds;
@@ -25,12 +114,14 @@ export function SearchMusic({ send, done }) {
         seconds = await new Promise((resolve, reject) => {
           audio.onloadedmetadata = () => resolve(audio.duration);
           audio.onerror = () =>
-            reject(Error("Este arquivo não é um MP3 reproduzível."));
+            reject(Error("Não foi possível reproduzir o áudio."));
           audio.src = url;
         });
       } finally {
         URL.revokeObjectURL(url);
       }
+      if (!pick.current || !socket.connected || sender !== socket.id)
+        throw Error("Chamada encerrada.");
       const ticket = await socket.timeout(5000).emitWithAck("audio:ticket");
       if (!ticket) throw Error("Aguarde e tente novamente.");
       const r = await fetch(origin + "/api/audio/" + ticket, {
@@ -40,17 +131,22 @@ export function SearchMusic({ send, done }) {
       });
       if (!r.ok)
         throw Error(
-          "O servidor não aceitou este MP3. Confira o limite de 12 MB.",
+          "O servidor não aceitou este áudio. Confira o limite de 12 MB.",
         );
+      if (!pick.current || !socket.connected || sender !== socket.id)
+        throw Error("Chamada encerrada.");
       send("file", {
         id: (await r.json()).id,
         duration: seconds,
-        title: file.name.replace(/\.mp3$/i, ""),
+        artist,
+        title: file.name.replace(/\.(mp3|m4a)$/i, ""),
       });
+      if (entry) saveSong(recentKey, entry);
       done();
     } catch (e) {
       R({ error: e.message });
     } finally {
+      setStage("");
       B(false);
     }
   }
@@ -117,7 +213,71 @@ export function SearchMusic({ send, done }) {
   }, []);
   return (
     <>
+      {musicLocal && (
+        <small className="local-media-help">
+          Áudio local · Ao adicionar, você envia a faixa temporariamente para a
+          sala. Use apenas áudio autorizado de até 12 MB.
+        </small>
+      )}
+      {(saved.length > 0 || recent.length > 0) && (
+        <div className="song-library">
+          <div className="deck-tabs">
+            <button
+              disabled={busy}
+              aria-pressed={library === "saved"}
+              onClick={() => setLibrary(library === "saved" ? "" : "saved")}
+            >
+              <Heart />
+              Favoritas
+            </button>
+            <button
+              disabled={busy}
+              aria-pressed={library === "recent"}
+              onClick={() => setLibrary(library === "recent" ? "" : "recent")}
+            >
+              <History />
+              Recentes
+            </button>
+          </div>
+          {library && (
+            <div className="song-saved">
+              {(library === "saved" ? saved : recent).map((x) => (
+                <div key={x.source}>
+                  <button disabled={busy} onClick={() => reopen(x)}>
+                    <b>{x.title}</b>
+                    <small>{x.artist}</small>
+                  </button>
+                  <button
+                    aria-label={
+                      favorite(x) ? "Remover dos favoritos" : "Favoritar música"
+                    }
+                    aria-pressed={favorite(x)}
+                    onClick={() => toggleFavorite(x)}
+                  >
+                    <Heart />
+                  </button>
+                </div>
+              ))}
+              {library === "recent" && (
+                <button
+                  onClick={() => {
+                    localStorage.removeItem(recentKey);
+                    setRecent([]);
+                    setLibrary("");
+                  }}
+                >
+                  Limpar histórico
+                </button>
+              )}
+              {library === "saved" && !saved.length && (
+                <small>Use o coração para guardar uma faixa.</small>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <form
+        ref={form}
         onSubmit={(e) => {
           e.preventDefault();
           if (!q.trim() || busy) return;
@@ -135,6 +295,21 @@ export function SearchMusic({ send, done }) {
           B(true);
           R(null);
           id.current = crypto.randomUUID();
+          if (musicLocal) {
+            const key = id.current;
+            localRequest({ query: q.trim() })
+              .then((r) => r.json())
+              .then((r) => {
+                if (id.current === key) R(r);
+              })
+              .catch((e) => {
+                if (id.current === key) R({ error: e.message });
+              })
+              .finally(() => {
+                if (id.current === key) B(false);
+              });
+            return;
+          }
           timerStart.current();
           socket.emit("music:search", { id: id.current, query: q.trim() });
         }}
@@ -142,6 +317,7 @@ export function SearchMusic({ send, done }) {
         <input
           id="music-links"
           aria-label="Buscar música"
+          disabled={busy}
           type="search"
           required
           maxLength={500}
@@ -157,7 +333,7 @@ export function SearchMusic({ send, done }) {
         <button disabled={busy || !q.trim()} className="deck-add">
           <Search />
           {busy
-            ? "Aguarde…"
+            ? stage || "Buscando…"
             : /\.mp3(?:[?#]|$)/i.test(q.trim())
               ? "Adicionar MP3"
               : "Buscar músicas"}
@@ -165,7 +341,10 @@ export function SearchMusic({ send, done }) {
       </form>
       {result?.error && <p role="alert">{result.error}</p>}
       {!result?.items && (
-        <p>Busque pelo nome ou cole um link do YouTube ou YouTube Music.</p>
+        <p>
+          Busque por música ou artista. Cole o link de uma faixa ou playlist do
+          YouTube Music ou YouTube.
+        </p>
       )}
       {result?.items && (
         <>
@@ -174,7 +353,7 @@ export function SearchMusic({ send, done }) {
             <p>Sem versões disponíveis. Tente outro título.</p>
           )}
           {result.items.map((x) => (
-            <div className="deck-row" key={x.source}>
+            <div className="deck-row song-option" key={x.source}>
               {x.cover && (
                 <img
                   alt=""
@@ -190,16 +369,28 @@ export function SearchMusic({ send, done }) {
                 <small>
                   {x.artist} · {duration(x.duration)}
                 </small>
+                <small>
+                  {x.provider}
+                  {x.version ? " · " + x.version : ""}
+                </small>
               </div>
               <button
+                aria-pressed={favorite(x)}
+                aria-label={
+                  favorite(x) ? "Remover dos favoritos" : "Favoritar música"
+                }
+                onClick={() => toggleFavorite(x)}
+              >
+                <Heart />
+              </button>
+              <button
+                aria-label={"Adicionar " + x.title}
                 title={"Adicionar " + x.title}
-                onClick={() => {
-                  send("select", { source: x.source });
-                  done();
-                }}
+                disabled={busy}
+                onClick={() => choose(x)}
               >
                 <Plus />
-                Adicionar
+                <span>Adicionar</span>
               </button>
             </div>
           ))}
@@ -208,7 +399,7 @@ export function SearchMusic({ send, done }) {
       <input
         hidden
         type="file"
-        accept=".mp3,audio/mpeg"
+        accept=".mp3,.m4a,audio/mpeg,audio/mp4"
         ref={pick}
         onChange={(e) => {
           upload(e.target.files[0]);
@@ -217,9 +408,9 @@ export function SearchMusic({ send, done }) {
       />
       <button disabled={busy} onClick={() => pick.current.click()}>
         <FileAudio />
-        Enviar MP3 · até 12 MB
+        Enviar MP3 ou M4A · até 12 MB
       </button>
-      <small>Envie apenas áudio autorizado. O MP3 é temporário.</small>
+      <small>Envie apenas áudio autorizado. O arquivo é temporário.</small>
     </>
   );
 }

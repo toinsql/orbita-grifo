@@ -8,7 +8,8 @@
     "test:integration": "node integration.mjs",
     "build": "vite build",
     "postbuild": "node downloads.mjs && node prepare-music.mjs",
-    "start": "node server.cjs"
+    "start": "node server.cjs",
+    "music:local": "node music-local.cjs"
   },
   "keywords": [],
   "author": "",

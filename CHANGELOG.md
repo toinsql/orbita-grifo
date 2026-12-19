@@ -1,3 +1,10 @@
+# Orbit · Música local e fila
+
+- A interface do Orbit Música permite buscar pelo nome ou por link. As versões aparecem com imagem, título, artista, duração e fonte. Vídeo fica no bot de vídeo.
+- Favoritas e Recentes ficam no aparelho. A fila compartilhada aceita arrastar, mover e tocar a seguir.
+- O inicializador Orbit Musica.cmd abre uma interface local para as salas públicas. O participante escolhe uma faixa autorizada e envia o áudio temporário à sala. Quem recebe não precisa do inicializador. O limite é de 12 MB.
+- O YouTube solicitou verificação de login ao servidor Render. A reprodução de links diretamente pelo site depende da disponibilidade da fonte. A busca local e a reprodução por arquivo continuam disponíveis.
+
 # Orbit · Música e chamadas na web
 
 - O Orbit Música busca por nome ou link do YouTube Music ou YouTube e entrega somente áudio disponível. Vídeos permanecem no Orbit Vídeo.

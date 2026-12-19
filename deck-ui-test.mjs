@@ -27,7 +27,9 @@ try {
   await a.getByLabel("Controle inicial do vídeo").selectOption("me");
   await a
     .locator(".sky-deck textarea")
-    .fill("https://youtu.be/abcdefghijk\nhttps://youtube.com/live/fghijklmnop");
+    .fill(
+      "https://youtu.be/abcdefghijk\nhttps://youtube.com/live/fghijklmnop\nhttps://youtu.be/01234567890",
+    );
   await a.getByText("Chamar bot de vídeo").click();
   await a.getByLabel("Velocidade").selectOption("1.5");
   await b.getByLabel("Velocidade").waitFor();
@@ -37,6 +39,15 @@ try {
   await a.waitForFunction(
     () => document.querySelector(".scrub input").valueAsNumber >= 10,
   );
+  const row = a.locator(".sky-deck .deck-row");
+  await row.nth(2).waitFor();
+  const third = await row.nth(2).locator("b").textContent();
+  await a.getByTitle("Tocar a seguir").click();
+  await row.nth(1).locator("b").filter({ hasText: third }).waitFor();
+  await row.nth(1).dragTo(row.nth(2));
+  await row.nth(2).locator("b").filter({ hasText: third }).waitFor();
+  await row.nth(2).getByTitle("Remover da fila").click();
+  await row.nth(2).waitFor({ state: "detached" });
   await a.screenshot({ path: "test-output/sky32web.png" });
   await b.screenshot({ path: "test-output/sky32mobile.png" });
   await b.getByTitle("Próxima", { exact: true }).click();

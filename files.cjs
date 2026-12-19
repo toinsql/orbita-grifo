@@ -85,9 +85,18 @@ function routes(app) {
       } finally {
         await fd.close();
       }
-      if(header.toString("ascii",4,8)==="ftyp"&&["M4A ","isom","mp42","dash","iso5"].includes(header.toString("ascii",8,12)))
-        files.get(id).type="audio/mp4";
-      else if(header.toString("ascii",0,3)!=="ID3"&&!(header[0]===255&&(header[1]&230)===226))throw Error();
+      if (
+        header.toString("ascii", 4, 8) === "ftyp" &&
+        ["M4A ", "isom", "mp42", "dash", "iso5"].includes(
+          header.toString("ascii", 8, 12),
+        )
+      )
+        files.get(id).type = "audio/mp4";
+      else if (
+        header.toString("ascii", 0, 3) !== "ID3" &&
+        !(header[0] === 255 && (header[1] & 230) === 226)
+      )
+        throw Error();
       setTimeout(() => {
         if (!files.get(id)?.queued) discard(id);
       }, 60000).unref();
@@ -100,12 +109,13 @@ function routes(app) {
   app.get("/api/audio/:id", (req, res) => {
     const f = files.get(req.params.id);
     if (!f?.queued) return res.sendStatus(404);
-    res.type(f.type||"audio/mpeg").sendFile(f.path);
+    res.type(f.type || "audio/mpeg").sendFile(f.path);
   });
 }
 function accept(s, room, id) {
   const f = files.get(id);
   if (!f || f.queued || f.owner !== s.id || f.room !== room) return false;
-  return (f.queued = true);
+  f.queued = true;
+  return f.type === "audio/mp4" ? "M4A" : "MP3";
 }
 module.exports = { routes, attach, accept, prune };
