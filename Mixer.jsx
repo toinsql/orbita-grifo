@@ -102,6 +102,11 @@ export function Player({ t, muted, slot }) {
     if (!t) return;
     const el = ref.current,
       stream = new MediaStream([t]);
+    // Chromium needs a media element consuming the incoming WebRTC track
+    // to start decoding before the Web Audio mixer can read its samples.
+    const input = new Audio();
+    input.muted = true;
+    input.srcObject = stream;
     let gain, src, dest;
     const sync = () => {
       const v = Number(sessionStorage[slot] ?? 100) / 100;
@@ -122,6 +127,7 @@ export function Player({ t, muted, slot }) {
     if (localStorage.audiooutput && el.setSinkId)
       el.setSinkId(localStorage.audiooutput).catch(() => {});
     const play = () => {
+      input.play().catch(() => {});
       mix?.resume().catch(() => {});
       el.play().catch(() => {});
     };
@@ -132,6 +138,7 @@ export function Player({ t, muted, slot }) {
     return () => {
       window.removeEventListener("levels", sync);
       window.removeEventListener("click", play);
+      input.srcObject = null;
       src?.disconnect();
       gain?.disconnect();
       dest?.stream.getTracks().forEach((t) => t.stop());

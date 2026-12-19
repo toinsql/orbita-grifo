@@ -13,6 +13,7 @@ import { RemoteGif } from "./MediaPicker";
 import { forgetServer, RailFolders } from "./ServerFolders";
 import { Governance } from "./Governance";
 import { Megaphone } from "lucide-react";
+import {messageTime} from "./message-time.mjs";
 import { Extras, Text } from "./Composer";
 import { origin } from "./clients";
 import { ask, Invite } from "./Portal";
@@ -1567,15 +1568,17 @@ function Thread({ h, share }) {
                 .toLowerCase()
                 .includes(query.toLowerCase()),
           )
-          .map((m) => {
+          .map((m,index,visible) => {
+            const {label,compact,clock,iso}=messageTime(m,visible[index-1]);
             const mine = m.uid === data.me,
               peer = who(m.uid),
               act = (op, v) => write(op, { mid: m.mid, ...v });
             return (
+              <React.Fragment key={m.mid}>
+                {label&&<div className="day-line" role="separator" aria-label={label}>{label}</div>}
               <div
-                className="post"
+                className={compact?"post follow-up":"post"}
                 id={m.mid}
-                key={m.mid}
                 onTouchStart={(e) => (swipe.current = e.touches[0])}
                 onTouchEnd={(e) => {
                   const a = swipe.current,
@@ -1592,19 +1595,12 @@ function Thread({ h, share }) {
                   }
                 }}
               >
-                <button onClick={() => peer && h.person(peer)}>
+                {compact?<time className="inline-time" dateTime={iso} aria-label={m.name+" às "+clock}>{clock}</time>:<button onClick={() => peer && h.person(peer)}>
                   <Badge p={peer || m} />
-                </button>
+                </button>}
                 <div>
-                  <strong style={{ color: peer?.color || palette[m.avatar] }}>
-                    {m.name}
-                  </strong>{" "}
-                  <time>
-                    {new Date(m.time).toLocaleString("pt-BR", {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    })}
-                  </time>
+                  {!compact&&<><strong style={{ color: peer?.color || palette[m.avatar] }}>{m.name}</strong>
+                  <time dateTime={iso} title={new Date(m.time).toLocaleString("pt-BR")}>{clock}</time></>}
                   {m.pin && " 📌"}
                   {m.reply && (
                     <button
@@ -1755,6 +1751,7 @@ function Thread({ h, share }) {
                   )}
                 </div>
               </div>
+              </React.Fragment>
             );
           })}
         <div ref={end} />

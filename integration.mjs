@@ -15,6 +15,7 @@ try {
     ? names
     : [
         "test",
+        "call-audio-test",
         "lounge-test",
         "navigation-test",
         "profile-ui-test",

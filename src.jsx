@@ -11,6 +11,8 @@ import {
   detailsForSave,
   defaultAudience,
 } from "./Profile";
+import { messageTime } from "./message-time.mjs";
+import { VoiceNote, Text } from "./Composer";
 import { ResizePanel } from "./Navigation";
 import { useHub, Sidebar, HubView, Attachment } from "./Hub";
 import { startDesktopAudio } from "./Mixer";
@@ -736,6 +738,7 @@ function App() {
     localStorage.noise = v;
     local[0]
       ?.applyConstraints({
+        ...local[0].getConstraints(),
         noiseSuppression: v,
         echoCancellation: localStorage.echo !== "false",
         autoGainControl: localStorage.gain !== "false",
@@ -769,12 +772,20 @@ function App() {
   function chooseClip(f) {
     if (!f || transfer.current) return;
     if (
-      !/^(image\/(jpeg|png|gif|webp)|video\/(webm|mp4))$/.test(f.type) ||
+      !/^(image\/(jpeg|png|gif|webp)|video\/(webm|mp4)|audio\/(webm|ogg|mpeg|mp4))$/.test(
+        f.type,
+      ) ||
       !f.size ||
-      f.size > (f.type.startsWith("image") ? 25 : 100) * 1048576
+      f.size >
+        (f.type.startsWith("image")
+          ? 25
+          : f.type.startsWith("audio")
+            ? 50
+            : 100) *
+          1048576
     )
       return toast(
-        "Use JPG, PNG, GIF ou WebP até 25 MB ou MP4 e WebM até 100 MB.",
+        "Imagens até 25 MB, áudio até 50 MB e vídeos MP4 ou WebM até 100 MB.",
       );
     setClip({ file: f, preview: URL.createObjectURL(f) });
   }
@@ -788,14 +799,12 @@ function App() {
       let url;
       setProgress(0);
       try {
-        const key = await socket
-          .timeout(8000)
-          .emitWithAck("room:ticket", {
-            room: room.id,
-            name: f.name,
-            type: f.type,
-            size: f.size,
-          });
+        const key = await socket.timeout(8000).emitWithAck("room:ticket", {
+          room: room.id,
+          name: f.name,
+          type: f.type,
+          size: f.size,
+        });
         if (!key) throw Error();
         url = origin + "/api/attachment/" + key;
         for (let offset = 0; offset < f.size; offset += 1048576) {
@@ -1245,24 +1254,56 @@ function App() {
                 </p>
               </div>
             ) : (
-              room.chat.map((m, i) => (
-                <div className="message" key={i}>
-                  <Avatar n={m.avatar} />
-                  <div>
-                    <strong style={{ color: colors[m.avatar] }}>
-                      {m.name}
-                    </strong>
-                    <time>
-                      {new Date(m.time).toLocaleTimeString("pt-BR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </time>
-                    {m.text && <p>{m.text}</p>}
-                    {m.file && <Attachment file={m.file} />}
-                  </div>
-                </div>
-              ))
+              room.chat.map((m, i) => {
+                const { label, compact, clock, iso } = messageTime(
+                  m,
+                  room.chat[i - 1],
+                );
+                return (
+                  <React.Fragment
+                    key={m.id + "-" + m.time + "-" + (m.file?.key || i)}
+                  >
+                    {label && (
+                      <div
+                        className="day-line"
+                        role="separator"
+                        aria-label={label}
+                      >
+                        {label}
+                      </div>
+                    )}
+                    <div className={compact ? "message follow-up" : "message"}>
+                      {compact ? (
+                        <time
+                          className="inline-time"
+                          dateTime={iso}
+                          aria-label={m.name + " às " + clock}
+                        >
+                          {clock}
+                        </time>
+                      ) : (
+                        <Avatar n={m.avatar} />
+                      )}
+                      <div>
+                        {!compact && (
+                          <>
+                            <strong style={{ color: colors[m.avatar] }}>
+                              {m.name}
+                            </strong>
+                            <time dateTime={iso}>{clock}</time>
+                          </>
+                        )}
+                        {m.text && (
+                          <div className="body-text">
+                            <Text body={m.text} />
+                          </div>
+                        )}
+                        {m.file && <Attachment file={m.file} />}
+                      </div>
+                    </div>
+                  </React.Fragment>
+                );
+              })
             )}
           </article>
           {picker && (
@@ -1284,7 +1325,7 @@ function App() {
             hidden
             type="file"
             ref={fileInput}
-            accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm"
+            accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,audio/webm,audio/ogg,audio/mpeg,audio/mp4"
             onChange={(e) => {
               chooseClip(e.target.files[0]);
               e.target.value = "";
@@ -1292,16 +1333,27 @@ function App() {
           />
           {clip && (
             <div className="call-clip">
-              {clip.file.type.startsWith("video") ? (
+              {clip.file.type.startsWith("audio") ? (
+                <audio
+                  aria-label="Prévia do áudio"
+                  controls
+                  src={clip.preview}
+                />
+              ) : clip.file.type.startsWith("video") ? (
                 <video muted playsInline src={clip.preview} />
               ) : (
                 <img alt="" src={clip.preview} />
               )}
-              <span role="status">
-                {progress === null
-                  ? clip.file.name
-                  : "Enviando " + progress + "%"}
-              </span>
+              {progress !== null ? (
+                <div className="call-progress" role="status">
+                  <progress value={progress} max={100} />
+                  {progress}%
+                </div>
+              ) : (
+                !clip.file.type.startsWith("audio") && (
+                  <span>{clip.file.name}</span>
+                )
+              )}
               <Btn
                 label="Remover anexo"
                 onClick={() => {
@@ -1316,7 +1368,7 @@ function App() {
           <form className="compose" onSubmit={send}>
             <Btn
               type="button"
-              label="Anexar imagem ou vídeo"
+              label="Anexar imagem, áudio ou vídeo"
               onClick={() => fileInput.current.click()}
             >
               <Paperclip />
@@ -1328,6 +1380,13 @@ function App() {
               value={draft}
               onChange={(e) => T(e.target.value)}
             />
+            {!clip && (
+              <VoiceNote
+                key={room.id}
+                attach={chooseClip}
+                locked={progress !== null}
+              />
+            )}
             <Btn type="button" label="Emojis" onClick={() => E(!picker)}>
               <Smile />
             </Btn>

@@ -556,7 +556,9 @@ io.on("connection", (s) => {
       !current ||
       v?.room !== current.id ||
       hub?.muted() ||
-      !/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/.test(v.type)
+      !/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm)|audio\/(webm|ogg|mpeg|mp4))$/.test(
+        v.type,
+      )
     )
       return ack(null);
     ack(attachments.begin(s, current, v) || null);

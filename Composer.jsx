@@ -1,82 +1,162 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Mic, Square } from "lucide-react";
+import { Mic, Square, Trash2 } from "lucide-react";
 import { MediaPicker, EmojiText } from "./MediaPicker";
 export function Extras({ attach, ...media }) {
-  const { locked } = media;
-  const recording = useRef(),
-    mounted = useRef(true),
-    [active, A] = useState(false),
-    [error, E] = useState("");
-  useEffect(
-    () => () => {
-      mounted.current = false;
-      recording.current?.stop();
-      recording.current?.stream.getTracks().forEach((t) => t.stop());
-    },
-    [],
-  );
-  async function voice() {
-    E("");
-    if (recording.current) {
-      recording.current.stop();
-      return;
-    }
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { deviceId: localStorage.audioinput || undefined },
-      });
-      if (!mounted.current || recording.current) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      const r = (recording.current = new MediaRecorder(stream)),
-        parts = [];
-      const timer = setTimeout(() => {
-        if (r.state !== "inactive") r.stop();
-      }, 120000);
-      r.ondataavailable = (e) => parts.push(e.data);
-      r.onstop = () => {
-        clearTimeout(timer);
-        stream.getTracks().forEach((t) => t.stop());
-        recording.current = null;
-        if (!mounted.current) return;
-        A(false);
-        const type = r.mimeType.split(";")[0];
-        attach(
-          new File(parts, "voz-" + Date.now() + "." + type.split("/")[1], {
-            type,
-          }),
-        );
-      };
-      r.start();
-      A(true);
-    } catch {
-      stream?.getTracks().forEach((t) => t.stop());
-      recording.current = null;
-      E("Microfone indisponível. Verifique a permissão.");
-    }
-  }
   return (
     <>
       <MediaPicker {...media} />
-      {window.MediaRecorder && (
-        <button
-          type="button"
-          disabled={locked}
-          aria-label={active ? "Parar gravação" : "Gravar mensagem de voz"}
-          onClick={voice}
-        >
-          {active ? <Square color="#ff708c" /> : <Mic />}
-        </button>
+      <VoiceNote attach={attach} locked={media.locked} />
+    </>
+  );
+}
+export function VoiceNote({ attach, locked }) {
+  const current = useRef(null),
+    [state, change] = useState("idle"),
+    [seconds, tick] = useState(0),
+    [error, warn] = useState("");
+  function dispose(job) {
+    if (!job) return;
+    clearInterval(job.timer);
+    if (job.recorder && job.recorder.state !== "inactive") job.recorder.stop();
+    job.stream?.getTracks().forEach((t) => t.stop());
+  }
+  function cancel() {
+    const job = current.current;
+    current.current = null;
+    dispose(job);
+    change("idle");
+    warn("");
+  }
+  useEffect(
+    () => () => {
+      const job = current.current;
+      current.current = null;
+      dispose(job);
+    },
+    [],
+  );
+  async function start() {
+    if (current.current || locked) return;
+    const job = (current.current = {});
+    change("waiting");
+    warn("");
+    tick(0);
+    try {
+      const stream = (job.stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: localStorage.audioinput || undefined,
+          channelCount: 1,
+          sampleRate: 48000,
+          echoCancellation: localStorage.echo !== "false",
+          noiseSuppression: localStorage.noise !== "false",
+          autoGainControl: localStorage.gain !== "false",
+        },
+      }));
+      if (current.current !== job) {
+        dispose(job);
+        return;
+      }
+      const type = [
+        "audio/webm;codecs=opus",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+      ].find((t) => MediaRecorder.isTypeSupported(t));
+      if (!type) throw Error();
+      const recorder = (job.recorder = new MediaRecorder(stream, {
+        mimeType: type,
+        audioBitsPerSecond: 96000,
+      }));
+      const parts = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) parts.push(e.data);
+      };
+      recorder.onerror = () => {
+        if (current.current === job) {
+          cancel();
+          warn("A gravação foi interrompida.");
+        }
+      };
+      recorder.onstop = () => {
+        dispose(job);
+        if (current.current !== job) return;
+        current.current = null;
+        change("idle");
+        if (!parts.length) {
+          warn("Grave por mais tempo e tente de novo.");
+          return;
+        }
+        const mime = type.split(";")[0];
+        attach(
+          new File(parts, "voz-" + Date.now() + "." + mime.split("/")[1], {
+            type: mime,
+          }),
+        );
+      };
+      recorder.start();
+      const at = Date.now();
+      change("recording");
+      job.timer = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - at) / 1000);
+        tick(elapsed);
+        if (elapsed >= 120 && recorder.state === "recording") recorder.stop();
+      }, 250);
+    } catch {
+      dispose(job);
+      if (current.current === job) {
+        current.current = null;
+        change("idle");
+        warn(
+          "Microfone indisponível. Confira a permissão e o aparelho selecionado.",
+        );
+      }
+    }
+  }
+  if (!window.MediaRecorder) return null;
+  const active = state === "recording";
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={active ? "Parar gravação" : "Gravar mensagem de voz"}
+        title={active ? "Parar gravação" : "Gravar mensagem de voz"}
+        disabled={state === "waiting" || (!active && locked)}
+        onClick={() => {
+          if (active) {
+            const r = current.current?.recorder;
+            if (r?.state === "recording") r.stop();
+          } else start();
+        }}
+      >
+        {active ? <Square color="#ff708c" /> : <Mic />}
+      </button>
+      {state !== "idle" && (
+        <div className="recording voice-note">
+          <span>
+            {active
+              ? "Gravando " +
+                Math.floor(seconds / 60) +
+                ":" +
+                String(seconds % 60).padStart(2, "0")
+              : "Aguardando microfone…"}
+          </span>
+          <button
+            type="button"
+            aria-label="Descartar gravação"
+            title="Descartar gravação"
+            onClick={cancel}
+          >
+            <Trash2 />
+          </button>
+        </div>
       )}
-      {(error || active) && (
+      {error && (
         <button
-          type="button"
           className="recording"
-          onClick={active ? voice : () => E("")}
+          type="button"
+          role="alert"
+          onClick={() => warn("")}
         >
-          {error || "Gravando · Toque para parar"}
+          {error}
         </button>
       )}
     </>

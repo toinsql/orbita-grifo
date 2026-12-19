@@ -52,6 +52,16 @@ try {
   await a.locator(".compose input").fill("Oi gente!");
   await a.locator(".compose input").press("Enter");
   await b.waitForSelector(".bubble");
+  await a.locator(".compose input").fill("**Encontro** ||surpresa||");
+  await a.locator(".compose input").press("Enter");
+  await a
+    .locator(".chat .day-line")
+    .filter({ hasText: "Hoje" })
+    .first()
+    .waitFor();
+  await a.locator(".message.follow-up .body-text strong").waitFor();
+  await a.locator(".message.follow-up .spoiler").click();
+  await a.locator(".message.follow-up .spoiler.revealed").waitFor();
   await a.getByTitle("Ligar microfone").click();
   await a.getByTitle("Ligar câmera").click();
   await b.waitForFunction(
@@ -114,6 +124,25 @@ try {
   await b.waitForFunction(
     () => document.querySelector(".chat .sky-file video")?.currentTime > 0,
   );
+  await b.getByTitle("Gravar mensagem de voz").click();
+  await b.getByTitle("Descartar gravação").click();
+  await b.locator(".voice-note").waitFor({ state: "detached" });
+  if (await b.locator(".call-clip audio").count())
+    throw Error("Discard left a voice note");
+  await b.getByTitle("Gravar mensagem de voz").click();
+  await b.getByTitle("Parar gravação").waitFor();
+  await b.waitForTimeout(1400);
+  await b.getByTitle("Parar gravação").click();
+  await b.locator(".call-clip audio").evaluate((el) => el.play());
+  if (await a.locator(".chat .sky-file audio").count())
+    throw Error("Sent without confirmation");
+  await b.locator(".compose input").fill("Mensagem de voz");
+  await b.locator(".compose input").press("Enter");
+  await a.locator(".chat .sky-file audio").evaluate((el) => el.play());
+  await a.waitForFunction(
+    () => document.querySelector(".chat .sky-file audio")?.currentTime > 0,
+  );
+  console.log("Voice note cancellation, preview and shared playback OK");
   await b.getByTitle("Fechar chat").click();
   console.log("call chat image and video ok");
   await a.getByTitle("Sair da chamada").click();
