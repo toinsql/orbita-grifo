@@ -222,4 +222,8 @@ function routes(app) {
     }
   });
 }
-module.exports = { search, register, routes, audio };
+function invalidateAudio(id, song) {
+  const key = "stream/" + id;
+  if (cache.get(key)?.data?.[0] === song) cache.delete(key);
+}
+module.exports = { search, register, routes, audio, invalidateAudio };

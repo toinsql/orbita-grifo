@@ -56,16 +56,20 @@ export function SearchMusic({ send, done, me }) {
   const id = useRef(),
     pick = useRef(),
     timerStart = useRef();
+  function audioError(status) {
+    const message =
+      status === 413
+        ? "A faixa ultrapassa o limite de 12 MB."
+        : status === 415
+          ? "Esta versão não tem áudio M4A disponível. Escolha outra versão."
+          : "Não foi possível abrir o áudio. Tente novamente ou escolha outra versão.";
+    return Object.assign(Error(message), { status });
+  }
   async function localRequest(request) {
     if (window.orbitaDesktop?.music) {
       const { status, data, result } =
         await window.orbitaDesktop.music(request);
-      if (status)
-        throw Error(
-          status === 413
-            ? "A faixa ultrapassa o limite de 12 MB."
-            : "Não foi possível abrir esse áudio no aplicativo.",
-        );
+      if (status) throw audioError(status);
       return result
         ? Response.json(result)
         : new Response(data, { headers: { "Content-Type": "audio/mp4" } });
@@ -76,12 +80,7 @@ export function SearchMusic({ send, done, me }) {
       headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout(65000),
     });
-    if (!response.ok)
-      throw Error(
-        response.status === 413
-          ? "A faixa ultrapassa o limite de 12 MB."
-          : "Não foi possível abrir esta faixa. Escolha outra versão.",
-      );
+    if (!response.ok) throw audioError(response.status);
     return response;
   }
   async function choose(x) {
@@ -92,10 +91,20 @@ export function SearchMusic({ send, done, me }) {
       return;
     }
     const roomSocket = socket.id;
+    R((previous) => ({ ...previous, error: null }));
     setStage("Preparando áudio…");
     B(true);
     try {
-      const response = await localRequest({ id: x.source });
+      const response = await localRequest({ id: x.source }).catch(
+        async (error) => {
+          if (![502, 503, 504].includes(error.status)) throw error;
+          setStage("Tentando novamente…");
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+          if (roomSocket !== socket.id || !pick.current || !socket.connected)
+            throw Error("A chamada mudou. Escolha a faixa de novo.");
+          return localRequest({ id: x.source });
+        },
+      );
       const blob = await response.blob();
       if (roomSocket !== socket.id || !pick.current || !socket.connected)
         throw Error("A chamada mudou. Escolha a faixa de novo.");
@@ -105,7 +114,7 @@ export function SearchMusic({ send, done, me }) {
         x,
       );
     } catch (e) {
-      R({ error: e.message });
+      R((previous) => ({ ...previous, error: e.message }));
     } finally {
       B(false);
       setStage("");
@@ -116,7 +125,7 @@ export function SearchMusic({ send, done, me }) {
     const sender = socket.id;
     setStage("Enviando áudio…");
     B(true);
-    R(null);
+    if (!entry) R(null);
     try {
       if (file.size > 12 * 1024 * 1024)
         throw Error("Escolha um MP3 ou M4A de até 12 MB.");
@@ -157,7 +166,7 @@ export function SearchMusic({ send, done, me }) {
       if (entry) saveSong(recentKey, entry);
       done();
     } catch (e) {
-      R({ error: e.message });
+      R((previous) => ({ ...previous, error: e.message }));
     } finally {
       setStage("");
       B(false);

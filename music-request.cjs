@@ -9,7 +9,17 @@ module.exports = async function musicRequest(request) {
     return { status: 400 };
   const song = await music.audio(id);
   if (song.ext !== "m4a") return { status: 415 };
-  const upstream = await fetch(song.url, {
+  try {
+    const result = await readAudio(song.url);
+    if (result.status === 502) music.invalidateAudio(id, song);
+    return result;
+  } catch (error) {
+    music.invalidateAudio(id, song);
+    throw error;
+  }
+};
+async function readAudio(url) {
+  const upstream = await fetch(url, {
     redirect: "error",
     headers: { Range: "bytes=0-" },
     signal: AbortSignal.timeout(60000),
@@ -27,4 +37,4 @@ module.exports = async function musicRequest(request) {
   const data = await upstream.arrayBuffer();
   if (data.byteLength !== size) return { status: 502 };
   return { data };
-};
+}

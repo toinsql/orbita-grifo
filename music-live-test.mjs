@@ -34,6 +34,39 @@ try {
   await a.getByTitle("Bots de música e vídeo").click();
   await a.getByTitle("Bot de música").click();
   const box = a.locator("#music-links");
+  if (process.env.TEST_RETRY === "1") {
+    const ids = [];
+    await a.route("**/local/music", async (route) => {
+      const { id } = route.request().postDataJSON();
+      if (!id) return route.continue();
+      ids.push(id);
+      return route.fulfill({ status: ids.length === 3 ? 413 : 502 });
+    });
+    await box.fill("Carefree Kevin MacLeod");
+    await a.getByText("Buscar músicas", { exact: true }).click();
+    const choices = a.locator(".song-option button[title]");
+    await choices.first().waitFor();
+    const count = await choices.count();
+    await choices.first().click();
+    await a
+      .locator(".sky-deck [role=alert]")
+      .filter({ hasText: "Tente novamente" })
+      .waitFor();
+    assert.equal(ids.length, 2);
+    assert.equal(ids[0], ids[1]);
+    assert.equal(await choices.count(), count);
+    await choices.first().click();
+    await a
+      .locator(".sky-deck [role=alert]")
+      .filter({ hasText: "12 MB" })
+      .waitFor();
+    assert.equal(ids.length, 3);
+    assert.equal(await choices.count(), count);
+    await a.unroute("**/local/music");
+    console.log(
+      "Same ID retried once, no retry on size limit, results preserved",
+    );
+  }
   for (const q of [
     "Carefree Kevin MacLeod",
     "https://music.youtube.com/watch?v=sMcWOaJFuw0",

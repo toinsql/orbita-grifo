@@ -47,6 +47,10 @@ try {
     args: [...args, "concordsky://invite/1234567890abcdef"],
     timeout: 210000,
   });
+  app.on("console", (msg) => {
+    if (msg.text().startsWith("Public music request failed"))
+      console.log(msg.text());
+  });
   const page = await app.firstWindow();
   await page.locator(".sky-mask").waitFor({ timeout: 45000 });
   await page.getByText("Cancelar", { exact: true }).click();
@@ -228,16 +232,27 @@ try {
       await page.getByTitle("Bots de música e vídeo").click();
       await page.getByTitle("Bot de música").click();
       await page.locator(".local-media-help").waitFor();
+      const byName = process.argv.includes("--by-name");
       await page
         .locator("#music-links")
-        .fill("https://music.youtube.com/watch?v=sMcWOaJFuw0");
+        .fill(
+          byName
+            ? "Carefree Kevin MacLeod"
+            : "https://music.youtube.com/watch?v=sMcWOaJFuw0",
+        );
       await page.getByText("Buscar músicas", { exact: true }).click();
-      const song = page.locator(".song-option button[title]");
+      // Search results can include hour-long loops or covers of the same song.
+      const song = byName
+        ? page.locator(
+            '.song-option:has(img[src*="/sMcWOaJFuw0/"]) button[title]',
+          )
+        : page.locator(".song-option button[title]");
       await page
         .locator(".song-option button[title],.sky-deck [role=alert]")
         .first()
         .waitFor();
       console.log((await page.locator(".sky-deck").innerText()).slice(0, 340));
+      assert.equal(await song.count(), 1);
       assert.match(await song.getAttribute("title"), /Carefree/);
       await song.click();
       await page.waitForFunction(
