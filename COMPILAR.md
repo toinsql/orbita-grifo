@@ -32,6 +32,10 @@ A partir do Windows, use o alvo Rust x86_64-pc-windows-gnu, MinGW com x86_64-w64
 
 O APK requer a chave original. Confira a impressão com apksigner verify --print-certs e compare com a publicada em links.cjs. O identificador é app.vercel.orbitagrifo.mobile e o versionCode é 6. Não assine uma atualização com uma chave nova.
 
+## Testes de banco
+
+O arquivo tests/accounts.sql exige acesso administrativo em ambiente de teste com as duas migrações aplicadas. Use o arquivo inteiro em uma única conexão. Ele cria três identidades temporárias na transação, usa o papel authenticated para testar políticas e termina com rollback. O contador de IDs de mensagens pode avançar mesmo com rollback.
+
 ## Testes de convite e distribuição
 
 `node links-test.mjs` usa um substituto local para a API de armazenamento e reinicia os módulos do servidor, preservando apenas os registros cifrados. `node production-test.mjs` verifica as duas páginas remotas e a aplicação. O parâmetro `--invite` cria um servidor isolado com um convite de 15 minutos e uso único. No Windows, `node desktop-test.mjs --public` também cria um servidor isolado para testar a entrega de um convite ao aplicativo minimizado. Os testes não substituem a validação da instalação e do protocolo no sistema operacional.

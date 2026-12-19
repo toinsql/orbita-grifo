@@ -28,6 +28,14 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 - No Windows, desktop-test.mjs --public validou a abertura a frio, cancelamento e restauração da janela minimizada com convite de uso único do Render. A instância existente exibiu o destino e entrou no grupo correto sem ativar microfone ou câmera. O teste usou o executável da interface com o servidor Rust em modo de teste.
 - Ainda faltam testes nativos de instalação e atualização com dados anteriores e validação em aparelho Android. A Lite permanece em 4.0.0.
 
+## Contas e pacotes da prévia 2
+
+O Supabase anuncia apenas e-mail entre os provedores ativos, com confirmação obrigatória. A transação de [teste de contas](tests/accounts.sql) foi revertida após validar três identidades temporárias, vínculo com identidade de convidado, restrições de leitura e edição, inserção de atalhos, amizade e isolamento de mensagens. O teste usa políticas reais de banco, sem validar login pela interface, entrega de e-mail ou recuperação. Google e GitHub ainda precisam de configuração nos respectivos provedores e no Supabase.
+
+O teste de desktop com o aplicativo minimizado passou também após o deploy 9e145d7. [Pacotes da prévia 2](https://github.com/toinsql/orbita-grifo/releases/tag/v4.0.1-preview.2). O comando `node verify-downloads.mjs` baixou Windows completo, Windows Lite, Linux e SHA256SUMS.txt do GitHub. Todos os tamanhos e hashes corresponderam ao manifesto.
+
+O Render marcou como live o aplicativo 9e145d7 e o site de downloads cfb08df. Repetido ao fim da publicação, `node production-test.mjs --invite` passou em versão, arquivo de associação Android, início, aviso do WhatsApp, imagens e links nas duas páginas públicas, WebSocket, listagem, Open Graph e destino do convite. O resgate repetido e a página de um convite consumido responderam 410.
+
 ## Evidências locais da prévia 1
 
 [Início](docs/screens/home-1366.png) · [Celular emulado](docs/screens/home-390.png) · [Chat](docs/screens/chat.png) · [Hotel](docs/screens/hotel.png) · [Cinema](docs/screens/cine.png) · [Dez ambientes](docs/screens/scenes.png)
@@ -42,7 +50,7 @@ O Render indicou live para a4409b5 no aplicativo e 08e5e66 na página de downloa
 
 [Downloads](https://orbita-downloads.onrender.com/) · [Captura](docs/screens/downloads.png) · [Aplicativo](https://orbita-grifo.onrender.com/) · [Hashes](https://github.com/toinsql/orbita-grifo/releases/download/v4.0.0-preview.1/SHA256SUMS.txt)
 
-Os arquivos públicos para Windows, Windows Lite e Linux, além de SHA256SUMS.txt, foram baixados do GitHub e conferidos com os arquivos locais usando SHA-256. O APK oferecido é o anterior, 3.2. A publicação do JSON de associação ainda requer confirmação em aparelho com o novo APK assinado.
+Os arquivos públicos para Windows, Windows Lite e Linux, além de SHA256SUMS.txt, foram baixados do GitHub e conferidos com os arquivos locais usando SHA-256. O APK oferecido é o anterior, 3.2. A associação pelo sistema ainda requer confirmação em aparelho com o novo APK assinado.
 
 ## Retomada
 

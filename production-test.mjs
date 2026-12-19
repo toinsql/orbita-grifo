@@ -81,22 +81,34 @@ if (process.argv.includes("--invite")) {
       identity: crypto.randomUUID(),
     });
     await once(client, "community", { signal: AbortSignal.timeout(30000) });
-    const link = await client
-      .timeout(15000)
-      .emitWithAck("links:create", {
-        kind: "invite",
-        room: "cine",
-        uses: 1,
-        mins: 15,
-      });
+    const link = await client.timeout(15000).emitWithAck("links:create", {
+      kind: "invite",
+      room: "cine",
+      uses: 1,
+      mins: 15,
+    });
     assert(link.path);
-    assert.equal((await fetch(web + link.path)).status, 200);
+    const landing = await fetch(web + link.path);
+    assert.equal(landing.status, 200);
+    const markup = await landing.text();
+    assert.match(markup, /property="og:title" content="Cine Club/);
+    assert.match(
+      markup,
+      /property="og:image" content="https:\/\/orbita-grifo\.onrender\.com\/preview\.png"/,
+    );
     const api = web + "/api/links" + link.path;
-    assert.equal((await (await fetch(api)).json()).uses, 1);
+    const info = await (await fetch(api)).json();
+    assert.equal(info.uses, 1);
+    assert.equal(info.title, "Cine Club");
+    assert.equal(info.kind, "invite");
+    assert.equal(info.group, undefined);
+    const listed = await client.timeout(10000).emitWithAck("links:list");
+    assert(listed.some((entry) => entry.code === link.code));
     const accepted = await (await fetch(api, { method: "POST" })).json();
     assert.equal(accepted.group, group);
     assert.equal(accepted.room, "cine");
     assert.equal((await fetch(api, { method: "POST" })).status, 410);
+    assert.equal((await fetch(web + link.path)).status, 410);
     console.log(
       "Public WebSocket, preview, destination and single redemption OK",
     );
