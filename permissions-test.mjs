@@ -180,14 +180,20 @@ try {
     ["abertura"],
   );
   assert.equal(leaks, 0);
+  const search = async (s) =>
+    (await s.timeout(4000).emitWithAck("thread:search", "ABERTURA")).items;
+  assert.deepEqual(await search(d), []);
+  const [hit] = await search(c);
+  assert.equal(hit.id, id);
+  assert.equal(hit.mid, history[0].mid);
+  assert.equal(hit.text, "abertura");
+  assert.equal(hit.file, undefined);
   assert(
     (
-      await d
-        .timeout(4000)
-        .emitWithAck("links:create", {
-          kind: "message",
-          target: history[0].mid,
-        })
+      await d.timeout(4000).emitWithAck("links:create", {
+        kind: "message",
+        target: history[0].mid,
+      })
     ).error,
   );
   assert(

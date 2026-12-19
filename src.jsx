@@ -5,6 +5,7 @@ import { Portal, Invite, ask } from "./Portal";
 import { Deck, useDeck } from "./Deck";
 import { effect } from "./effects";
 import { Start } from "./Direct";
+import { ResizePanel } from "./Navigation";
 import { useHub, Sidebar, HubView } from "./Hub";
 import { startDesktopAudio } from "./Mixer";
 import { Human, Wardrobe } from "./Human";
@@ -534,7 +535,7 @@ function App() {
       }
       active = v.id;
       if (location.search !== "?grupo=" + space)
-        history.replaceState(null, "", "/?grupo=" + space);
+        history.replaceState(history.state, "", "/?grupo=" + space);
       if (v.media?.owner !== socket.id) {
         setTrack(2, null);
         setTrack(3, null);
@@ -766,6 +767,7 @@ function App() {
         />
       )}
       <Sidebar
+        visit={visit} visitRoom={visitRoom}
         deck={deck}
         {...{
           h,
@@ -1093,6 +1095,7 @@ function App() {
       </main>
       {!visit && !h.view && chat && room && (
         <section className="chat">
+          <ResizePanel panel="chat" label="Largura do chat"/>
           <header>
             <MessageSquare />
             Chat da sala

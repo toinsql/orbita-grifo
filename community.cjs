@@ -473,6 +473,27 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
     broadcast();
     persist();
   });
+  s.on("thread:search",(query,ack)=>{
+    if(typeof ack!=="function")return;
+    if(!permit(2))return ack({error:"Aguarde um instante e tente de novo."});
+    if(typeof query!=="string"||query.length>80)return ack({items:[]});
+    const normalize=value=>value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    const needle=normalize(query.trim());
+    if(needle.length<3)return ack({items:[]});
+    const results=[];
+    for(const t of g.threads.values()){
+      if(!visible(t,uid))continue;
+      for(const m of t.messages){
+        if(block(uid,m.uid)||block(m.uid,uid))continue;
+        const at=normalize(m.body).indexOf(needle);
+        if(at<0)continue;
+        const start=Math.max(0,at-36);
+        results.push({id:t.id,mid:m.mid,name:m.name,time:m.time,
+          text:(start?"…":"")+m.body.slice(start,at+needle.length+52)+(m.body.length>at+needle.length+52?"…":"")});
+      }
+    }
+    ack({items:results.sort((a,b)=>b.time-a.time).slice(0,30)});
+  });
   s.on("thread:read", (id) => {
     if (!permit()) return;
     const t = g.threads.get(id);
@@ -557,7 +578,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
         if(c.uid===uid||!visible(t,c.uid)||block(c.uid,uid)||block(uid,c.uid))continue;
         const name=g.users.get(c.uid)?.name;
         const mentioned=quote?.uid===c.uid||(name&&body.toLowerCase().includes("@"+name.toLowerCase()));
-        c.s.emit("cue",mentioned?"mention":"message");
+        c.s.emit("cue",mentioned?"mention":"message",t.id);
       }
       while (
         t.messages.length > 100 ||

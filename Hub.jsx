@@ -1,3 +1,11 @@
+import { effect } from "./effects";
+import {
+  ChannelButton,
+  useNavigation,
+  NavigationBar,
+  QuickFind,
+  ResizePanel,
+} from "./Navigation";
 import builtins from "./sky-pack.json";
 import { ImageUpload } from "./ImageUpload";
 import { RemoteGif } from "./MediaPicker";
@@ -64,6 +72,9 @@ export function useHub(group) {
     [data, set] = useState(blank),
     [view, show] = useState(""),
     [unread, U] = useState({}),
+    [silenced, silence] = useState(() =>
+      JSON.parse(localStorage["mutedThreads:" + group] || "[]"),
+    ),
     [pane, P] = useState(""),
     [focus, F] = useState(null),
     [notify, setNotify] = useState(
@@ -72,6 +83,8 @@ export function useHub(group) {
     [welcome, setWelcome] = useState("");
   const currentData = useRef(data);
   currentData.current = data;
+  const muted = useRef(silenced);
+  muted.current = silenced;
   const alerts = useRef(notify);
   alerts.current = notify;
   const active = useRef(view);
@@ -83,15 +96,22 @@ export function useHub(group) {
     F(null);
   };
   useEffect(() => {
+    function allowed(id) {
+      const t = currentData.current.threads.find((t) => t.id === id);
+      return (
+        t &&
+        !muted.current.includes(id) &&
+        alerts.current !== "none" &&
+        (alerts.current !== "dm" || t.members)
+      );
+    }
+    const cue = (key, id) => {
+      if (id && allowed(id)) effect(key);
+    };
+    socket.on("cue", cue);
     const changed = (id, seq, from) => {
       const d = currentData.current;
-      if (
-        from === d.me ||
-        alerts.current === "none" ||
-        (alerts.current === "dm" &&
-          !d.threads.find((t) => t.id === id)?.members)
-      )
-        return;
+      if (from === d.me || !allowed(id)) return;
       if (id !== active.current)
         U((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
     };
@@ -149,6 +169,7 @@ export function useHub(group) {
     socket.on("opened", go);
     socket.on("thread:changed", changed);
     return () => {
+      socket.off("cue", cue);
       socket.off("server:removed", removed);
       socket.off("disconnect", resetAssets);
       socket.off("server:asset", changedAsset);
@@ -179,6 +200,18 @@ export function useHub(group) {
   };
   return {
     notify,
+    silenced,
+    markRead(id) {
+      U((prev) => ({ ...prev, [id]: 0 }));
+    },
+    toggleMute(id) {
+      const next = silenced.includes(id)
+        ? silenced.filter((v) => v !== id)
+        : [...silenced, id];
+      silence(next);
+      localStorage["mutedThreads:" + group] = JSON.stringify(next);
+      U((prev) => ({ ...prev, [id]: 0 }));
+    },
     changeAlerts(value) {
       setNotify(value);
       localStorage.setItem("alerts:" + group, value);
@@ -268,6 +301,8 @@ function Person({ p, h }) {
   );
 }
 export function Sidebar({
+  visit,
+  visitRoom,
   deck,
   h,
   room,
@@ -284,6 +319,7 @@ export function Sidebar({
   online,
 }) {
   const { data, view, go, title, me, admin, unread, group } = h;
+  const navigation = useNavigation({ h, visit, visitRoom, rooms, P });
   const direct = view === "friends" || h.thread?.members;
   const saved = JSON.parse(localStorage.groups || "{}");
   const choose = (id) => {
@@ -291,7 +327,11 @@ export function Sidebar({
     P("");
   };
   const nav = (id, label, icon) => (
-    <button
+    <ChannelButton
+      h={h}
+      id={id}
+      label={label}
+      dismiss={() => P("")}
       key={id}
       className={
         "channel" +
@@ -303,7 +343,7 @@ export function Sidebar({
       {icon}
       <b>{label}</b>
       {!!unread[id] && <em>{unread[id]}</em>}
-    </button>
+    </ChannelButton>
   );
   const thread = (t) =>
     nav(
@@ -325,8 +365,23 @@ export function Sidebar({
     );
   return (
     <>
-      <div className={"hub-shell " + (panel === "rooms" ? "visible" : "")}>
+      {navigation.search && (
+        <QuickFind
+          {...{ h, room, rooms, join, open, P, visitRoom }}
+          close={() => navigation.find(false)}
+        />
+      )}
+      <div
+        className={
+          "hub-shell " +
+          (panel === "rooms" ? "visible" : "") +
+          (navigation.collapsed ? " compact-nav" : "")
+        }
+      >
         <div className="rail">
+          {navigation.collapsed && (
+            <NavigationBar navigation={navigation} compact />
+          )}
           <IconButton
             label="Início"
             onClick={async () => {
@@ -434,6 +489,7 @@ export function Sidebar({
             <b>{direct ? "Mensagens diretas" : data.name || "Orbit"}</b>
             {direct ? <Plus /> : <ChevronDown />}
           </button>
+          <NavigationBar navigation={navigation} />
           <nav>
             {!direct && h.welcome && (
               <div className="server-welcome">
@@ -621,6 +677,7 @@ export function Sidebar({
             </IconButton>
           </div>
         </aside>
+        <ResizePanel panel="channels" label="Largura dos canais" />
       </div>
       <Manage {...{ h, room, rooms, open, join }} />
     </>
@@ -1266,18 +1323,21 @@ export function HubView({ h, P, room, open }) {
           <div className="friend-empty">Conectando ao canal…</div>
         )}
         {members && thread && (
-          <div className="member-list">
-            <h3>Participantes</h3>
-            {h.data.members
-              .filter((p) =>
-                direct
-                  ? direct.includes(p.uid)
-                  : p.online || p.uid === h.data.me,
-              )
-              .map((p) => (
-                <Person h={h} p={p} key={p.uid} />
-              ))}
-          </div>
+          <>
+            <ResizePanel panel="members" label="Largura dos participantes" />
+            <div className="member-list">
+              <h3>Participantes</h3>
+              {h.data.members
+                .filter((p) =>
+                  direct
+                    ? direct.includes(p.uid)
+                    : p.online || p.uid === h.data.me,
+                )
+                .map((p) => (
+                  <Person h={h} p={p} key={p.uid} />
+                ))}
+            </div>
+          </>
         )}
       </div>
       {room && (
@@ -1317,7 +1377,13 @@ function Thread({ h, share }) {
       if (k === id) socket.emit("thread:read", id);
     };
     const history = (k, items) => {
-      if (k === id) R(items);
+      if (k === id) {
+        if (sessionStorage.focusMessage) {
+          Q("");
+          A(false);
+        }
+        R(items);
+      }
     };
     const type = (k, uid) => {
       if (k !== id || uid === data.me) return;
@@ -1347,7 +1413,10 @@ function Thread({ h, share }) {
       document.getElementById(sessionStorage.focusMessage);
     if (target) {
       target.scrollIntoView({ block: "center" });
-      target.style.background = "#393250";
+      target.animate(
+        [{ backgroundColor: "#255376" }, { backgroundColor: "transparent" }],
+        { duration: 2400 },
+      );
       sessionStorage.removeItem("focusMessage");
     } else if (stick.current) end.current?.scrollIntoView();
   }, [rows]);

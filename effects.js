@@ -73,7 +73,7 @@ if (typeof window !== "undefined") {
     if (e.target.closest?.("button") && !e.target.closest(".reactions,.board"))
       effect("tap");
   });
-  socket.on("cue", effect);
+  socket.on("cue", (key,thread)=>{if(!thread)effect(key)});
   socket.on("errorMsg", () => effect("error"));
   socket.onAnyOutgoing((event, v) => {
     if (event === "profile" && typeof v?.mic === "boolean")

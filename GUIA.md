@@ -86,3 +86,13 @@ Em uma sala, clique no rosto sorridente. O botão de fones toca uma prévia só 
 Em Preferências, escolha os avisos do aplicativo, silencie efeitos de outras pessoas ou associe um número a um som. Use Alt + Shift e o número com o Orbit em foco, fora de um campo de texto. Os atalhos e favoritos ficam neste dispositivo.
 
 Em Gerenciar, a moderação pode ajustar o intervalo entre envios ou selecionar um áudio autorizado de até 4 MB e 4 segundos. Confira a prévia e o nome antes de clicar em Adicionar. Os sons ficam disponíveis para os membros desse servidor.
+
+## Busca e navegação
+
+No computador, pressione Ctrl + K (ou ⌘ + K) ou clique em Buscar acima dos canais. No celular, abra o menu de canais e toque em Buscar. Use as setas e Enter para escolher um resultado. A busca encontra servidores salvos, pessoas, salas, canais e configurações. Com três caracteres, também consulta mensagens disponíveis no servidor atual, inclusive nas suas conversas diretas. São exibidos até 30 trechos recentes, com o nome do autor e do canal ou da conversa. Selecione um trecho para ir à mensagem.
+
+As setas ao lado da busca e Alt + ← ou Alt + → percorrem as últimas telas da sessão no servidor. Voltar a uma tela de chamada exibe a chamada que continua conectada. Para retornar à sala de voz depois de sair dela, entre de novo pela barra de canais.
+
+Arraste a borda dos canais, da lista de participantes ou do chat da sala no computador. Também é possível selecionar o divisor com Tab e usar as setas. Um clique duplo restaura a largura inicial. As larguras e a preferência de recolher canais são locais.
+
+Clique com o botão direito em um canal ou conversa, ou mantenha o dedo sobre o nome no celular. O menu permite marcar como lido, silenciar avisos neste aparelho, abrir a conversa e, de acordo com o tipo de canal e suas permissões, ligar ou editar.
