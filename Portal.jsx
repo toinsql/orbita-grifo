@@ -1,3 +1,4 @@
+import { ServerFolders } from "./ServerFolders";
 import React, { useState, useEffect } from "react";
 import {
   House,
@@ -9,7 +10,6 @@ import {
   Plus,
   Headphones,
   ArrowUpRight,
-  ChevronRight,
   X,
   Settings,
   Download,
@@ -497,6 +497,18 @@ function Home({ preview }) {
     [error, E] = useState(""),
     [profile, A] = useState(JSON.parse(localStorage.profile)),
     [value, V] = useState("");
+  const [notice, showNotice] = useState(() => sessionStorage.serverNotice);
+  useEffect(() => {
+    sessionStorage.removeItem("serverNotice");
+    const owner = localStorage.skyOwner;
+    if (owner && localStorage.getItem("removedServers:" + owner)) {
+      import("./Social")
+        .then((m) => m.syncRemovedServers(owner))
+        .catch(() => {
+          /* Retry when the profile opens. */
+        });
+    }
+  }, []);
   const list = Object.entries(groups()).filter(([id]) =>
     /^[-a-z0-9]{8,50}$/.test(id),
   );
@@ -548,7 +560,7 @@ function Home({ preview }) {
         </nav>
         <button className="sky-self" onClick={() => T(4)}>
           {profile.photo ? (
-            <img src={profile.photo} width="34" />
+            <img src={profile.photo} alt="" width="34" />
           ) : (
             <UserRound />
           )}
@@ -573,6 +585,17 @@ function Home({ preview }) {
               </a>
             )}
           </div>
+          {notice && (
+            <div className="sky-notice" role="status">
+              {notice}
+              <button
+                aria-label="Dispensar aviso"
+                onClick={() => showNotice("")}
+              >
+                <X />
+              </button>
+            </div>
+          )}
           {update && (
             <section className="sky-card">
               <strong>Versão {update} disponível</strong>
@@ -700,13 +723,7 @@ function Home({ preview }) {
                 }
               </h2>
               {tab === 3 && <p>Escolha um servidor para visitar o Hotel.</p>}
-              {list.map(([id, name]) => (
-                <button className="sky-row" key={id} onClick={() => go(id)}>
-                  <Layers />
-                  <b>{name}</b>
-                  <ChevronRight />
-                </button>
-              ))}
+              <ServerFolders list={list} go={go} manage={tab === 2} />
               {!list.length && (
                 <div className="sky-empty">
                   <Radio />
@@ -796,6 +813,11 @@ function Home({ preview }) {
             <input
               autoFocus
               required
+              aria-label={
+                panel.startsWith("Criar")
+                  ? "Nome do servidor"
+                  : "Link ou código do convite"
+              }
               maxLength={panel.startsWith("Criar") ? 32 : 500}
               placeholder={
                 panel.startsWith("Criar")

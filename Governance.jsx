@@ -5,6 +5,7 @@ import {
   Volume2,
   ScrollText,
   KeyRound,
+  LogOut,
   ListTree,
   ArrowUp,
   ArrowDown,
@@ -587,6 +588,66 @@ function Roles({ h, save, busy, ok }) {
     </>
   );
 }
+function ExitServer({ h }) {
+  const deleting = h.pane === "delete";
+  const [confirm, type] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function submit(e) {
+    e.preventDefault();
+    if (busy || confirm !== h.data.name) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await socket
+        .timeout(25000)
+        .emitWithAck(deleting ? "server:delete" : "server:leave", {
+          confirm,
+          group: h.group,
+        });
+      if (result.error) setError(result.error);
+    } catch {
+      setError("Sem resposta. Verifique a conexão antes de tentar novamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit}>
+      <p>
+        {deleting
+          ? "Todos perderão acesso ao servidor. Canais, conversas e configurações serão excluídos e os convites deixarão de funcionar. Essa ação não pode ser desfeita."
+          : "Você sairá em todos os dispositivos conectados com esta identidade. Seus cargos e acessos individuais serão removidos e seus convites deixarão de funcionar. As mensagens anteriores ficarão no servidor."}
+      </p>
+      <label>
+        Digite o nome do servidor para confirmar<strong>{h.data.name}</strong>
+        <input
+          disabled={busy}
+          autoComplete="off"
+          value={confirm}
+          onChange={(e) => type(e.target.value)}
+        />
+      </label>
+      {error && <div role="alert">{error}</div>}
+      <div className="gov-actions">
+        <button type="button" disabled={busy} onClick={() => h.P("manage")}>
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          className="gov-danger"
+          disabled={busy || confirm !== h.data.name}
+        >
+          {busy
+            ? "Aguarde…"
+            : deleting
+              ? "Excluir definitivamente"
+              : "Confirmar saída"}
+        </button>
+      </div>
+    </form>
+  );
+}
 function Transfer({ h, save, busy }) {
   const [uid, pick] = useState(""),
     [confirm, type] = useState("");
@@ -765,12 +826,22 @@ export function Governance({ h, rooms, overview, renderPerson }) {
         owner && ["transfer", "Transferir propriedade", KeyRound],
       ],
     ],
+    [
+      "Acesso",
+      h.data.settingsVersion >= 2 && [
+        owner
+          ? ["delete", "Excluir servidor", Trash2]
+          : ["leave", "Sair do servidor", LogOut],
+      ],
+    ],
   ];
   const [busy, B] = useState(false),
     [error, E] = useState(""),
     [ok, O] = useState(false);
   const panel = h.pane.split(":")[0];
   const Component = {
+    delete: ExitServer,
+    leave: ExitServer,
     members: Members,
     audit: Audit,
     voice: Voice,
@@ -786,6 +857,8 @@ export function Governance({ h, rooms, overview, renderPerson }) {
       ? channelList(h).find((t) => t.id === h.pane.slice(5))
       : null;
   const title = {
+    delete: "Excluir servidor",
+    leave: "Sair do servidor",
     manage: "Visão geral",
     members: "Membros",
     audit: "Registro da moderação",
@@ -818,9 +891,10 @@ export function Governance({ h, rooms, overview, renderPerson }) {
   }
   const allowed =
     panel === "members" ||
+    (panel === "leave" && !owner) ||
     (h.admin &&
       (panel !== "edit" || channel) &&
-      (!["roles", "transfer"].includes(panel) || owner));
+      (!["roles", "transfer", "delete", "leave"].includes(panel) || owner));
   return (
     <dialog
       className={"hub-modal gov-shell gov-" + panel + "-page"}
@@ -847,7 +921,11 @@ export function Governance({ h, rooms, overview, renderPerson }) {
                   return (
                     <button
                       key={id}
-                      className={id === "transfer" ? "danger-link" : ""}
+                      className={
+                        ["transfer", "delete", "leave"].includes(id)
+                          ? "danger-link"
+                          : ""
+                      }
                       aria-current={
                         panel === id.split(":")[0] ? "page" : undefined
                       }

@@ -44,6 +44,30 @@ async function load(group) {
   const [row] = await res.json();
   if (row) return open(id, row.payload);
 }
+async function writeRow(id, value) {
+  const res = await fetch(api, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      id,
+      updated_at: new Date().toISOString(),
+      payload: seal(id, value),
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw Error("Falha ao gravar " + res.status);
+}
+async function retire(group) {
+  if (!key) return;
+  const q = queues.get(group);
+  if (q) {
+    q.closing = true;
+    clearTimeout(q.timer);
+    if (q.active) await q.active.catch(() => {});
+    queues.delete(group);
+  }
+  await writeRow(hash(group), { deleted: true });
+}
 function save(group, snapshot) {
   if (!key) return;
   if (!queues.has(group)) queues.set(group, {});
@@ -54,22 +78,15 @@ function save(group, snapshot) {
       next = q.snapshot;
     q.snapshot = null;
     try {
-      const res = await fetch(api, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          id,
-          updated_at: new Date().toISOString(),
-          payload: seal(id, next()),
-        }),
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!res.ok) throw Error("Falha ao gravar " + res.status);
+      q.active = writeRow(id, next());
+      await q.active;
       q.attempt = 0;
     } catch (e) {
       console.warn("Falha ao salvar grupo", e.name);
       if ((q.attempt = (q.attempt || 0) + 1) <= 3) q.snapshot ??= next;
     }
+    q.active = null;
+    if (q.closing) return;
     if (q.snapshot) q.timer = setTimeout(write, q.attempt ? 5000 : 1500);
     else queues.delete(group);
   }
@@ -92,4 +109,4 @@ async function loadMany(names) {
   }
   return result;
 }
-module.exports = { load, loadMany, save };
+module.exports = { load, loadMany, save, retire };

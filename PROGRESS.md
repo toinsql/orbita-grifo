@@ -64,4 +64,14 @@ Governance.jsx, governance.css e Hub.jsx organizam as configurações por seçã
 
 O build Vite, room-test, deck-test, links-test, permissions-test e sky-test passaram localmente. O teste de administração com dois clientes passou após corrigir a camada do menu de canais que bloqueava toques ao sair. O executor usa porta local livre. Capturas em test-output/roles-375.png, roles-1280.png e permissions-mobile.png. O teste de ordem automatizado usa setas. O arraste por toque ainda precisa de validação física.
 
-Pendências desta seção incluem saída e exclusão de servidor, pastas, packs de emojis e figurinhas, fóruns e validação no Android. Recompilar pacotes e verificar o deploy antes de considerar a mudança publicada. Ainda falta o certificado original do APK. O WhatsApp Premium continua apenas com o aviso de indisponibilidade.
+Pendências desta seção incluem packs de emojis e figurinhas, fóruns e validação no Android. Recompilar pacotes e verificar o deploy antes de considerar a mudança publicada. Ainda falta o certificado original do APK. O WhatsApp Premium continua apenas com o aviso de indisponibilidade.
+
+## Ciclo de vida de servidores e pastas · 18/12/2026
+
+Governance.jsx permite sair ou excluir com confirmação pelo nome. A saída revoga convites, cargo e permissões individuais positivas de todas as sessões da identidade. Mantém histórico, amizades, restrições de moderação e permite voltar por acesso válido. Para sair como dono, transfira a propriedade primeiro. O backend em server.cjs, persistence.cjs, community.cjs e links.cjs valida o proprietário e grava um marcador no lugar do conteúdo antes de anunciar a exclusão. Sem ORBITA_STORE, a proteção contra reutilização do ID dura só até reiniciar o processo. Com armazenamento ativo, o marcador sobrevive à reinicialização.
+
+ServerFolders.jsx organiza os atalhos locais por conta e pasta em Portal.jsx e Hub.jsx. Na aba Servidores, use a pasta ao lado do nome para mover o atalho. Ao sair, o cliente registra a remoção do atalho sincronizado para a próxima sessão válida da mesma conta em Social.jsx. A sincronização com uma conta real ainda precisa ser verificada. A pasta é local.
+
+Verificações locais em 18/12. links-test.mjs simulou o armazenamento com as rotinas reais de gravação e leitura, uma falha de gravação, reinício, dois clientes da mesma identidade e rejeição de links antigos. governance-ui-test.mjs abriu duas sessões no Edge, transferiu propriedade, saiu, excluiu, tentou reabrir, moveu atalhos, conferiu persistência e recolheu a pasta na barra lateral. A ordem foi testada por setas, mouse e toque emulado via CDP. A suíte de sala, player, links, permissões e sky-test passou, com nove larguras. Ver test-output/folders-mobile.png.
+
+phone/Main.java trata remoção do servidor e da sala. Compilação Java 8 em JDK 21, D8, AAPT e zipalign passaram para F:/ConcordBuild/lifecycle-android/Concord-Sky-unsigned.apk (4.0.1, código 7). Não distribuir este APK sem o certificado original. Não houve teste físico. Publicação e atualização dos pacotes continuam pendentes.

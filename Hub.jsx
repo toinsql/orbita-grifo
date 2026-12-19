@@ -1,3 +1,4 @@
+import { forgetServer, RailFolders } from "./ServerFolders";
 import { Governance } from "./Governance";
 import { Megaphone } from "lucide-react";
 import { Extras, Text } from "./Composer";
@@ -117,11 +118,14 @@ export function useHub(group) {
       if (saved[group] !== d.name && !sessionStorage.newGroup)
         localStorage.groups = JSON.stringify({ ...saved, [group]: d.name });
     };
+    const removed = (reason) => forgetServer(group, reason);
+    socket.on("server:removed", removed);
     socket.on("community:appearance", theme);
     socket.on("community", connected);
     socket.on("opened", go);
     socket.on("thread:changed", changed);
     return () => {
+      socket.off("server:removed", removed);
       socket.off("community:appearance", theme);
       socket.off("community", connected);
       socket.off("opened", go);
@@ -313,43 +317,47 @@ export function Sidebar({
             {data.threads.some((t) => t.members && unread[t.id]) && <i />}
           </IconButton>
           <hr />
-          {Object.entries({
-            ...saved,
-            [group]: data.name || "Concord Sky",
-          }).map(([id, name], i) => (
-            <IconButton
-              key={id}
-              label={name}
-              className={id === group && !direct ? "current" : ""}
-              style={{ "--tint": palette[i % 6] }}
-              onClick={async () => {
-                if (id === group) {
-                  go("geral");
-                  P("rooms");
-                } else if (
-                  !room ||
-                  (await ask("Trocar de grupo e sair da chamada?"))
-                )
-                  location.assign("/?grupo=" + id);
-              }}
-            >
-              {id === group && h.appearance.icon ? (
-                <img
-                  style={{ borderRadius: "inherit" }}
-                  alt=""
-                  src={h.appearance.icon}
-                />
-              ) : (
-                name
-                  .split(/\s+/)
-                  .filter((x) => x.length > 2)
-                  .slice(0, 2)
-                  .map((x) => x[0])
-                  .join("")
-                  .toUpperCase() || name[0]
-              )}
-            </IconButton>
-          ))}
+          <RailFolders
+            group={group}
+            list={Object.entries({
+              ...saved,
+              [group]: data.name || "Concord Sky",
+            })}
+            render={([id, name], i) => (
+              <IconButton
+                key={id}
+                label={name}
+                className={id === group && !direct ? "current" : ""}
+                style={{ "--tint": palette[i % 6] }}
+                onClick={async () => {
+                  if (id === group) {
+                    go("geral");
+                    P("rooms");
+                  } else if (
+                    !room ||
+                    (await ask("Trocar de grupo e sair da chamada?"))
+                  )
+                    location.assign("/?grupo=" + id);
+                }}
+              >
+                {id === group && h.appearance.icon ? (
+                  <img
+                    style={{ borderRadius: "inherit" }}
+                    alt=""
+                    src={h.appearance.icon}
+                  />
+                ) : (
+                  name
+                    .split(/\s+/)
+                    .filter((x) => x.length > 2)
+                    .slice(0, 2)
+                    .map((x) => x[0])
+                    .join("")
+                    .toUpperCase() || name[0]
+                )}
+              </IconButton>
+            )}
+          />
           <Groups group={group} rail />
           <IconButton
             label="Chamada direta P2P"
@@ -1667,6 +1675,7 @@ function Thread({ h, share }) {
                         autoFocus={i === 0}
                         required
                         maxLength={45}
+                        aria-label={"Opção " + (i + 1)}
                         placeholder={"Opção " + (i + 1)}
                         value={v}
                         onChange={(e) =>
@@ -1736,6 +1745,9 @@ function Thread({ h, share }) {
             <input
               ref={input}
               value={draft}
+              aria-label={
+                options ? "Pergunta da enquete" : "Mensagem em " + h.title(t)
+              }
               maxLength={1600}
               placeholder={
                 options ? "Pergunta da enquete" : "Mensagem em " + h.title(t)
@@ -1772,16 +1784,21 @@ function Attachment({ file }) {
           </button>
           <dialog ref={dialog}>
             <button onClick={() => dialog.current.close()}>Fechar</button>
-            <img
-              style={{
-                maxWidth: zoom ? "none" : "85vw",
-                maxHeight: zoom ? "none" : "75dvh",
-                cursor: "zoom-in",
-              }}
+            <button
+              aria-label={zoom ? "Reduzir imagem" : "Ampliar imagem"}
+              aria-pressed={zoom}
               onClick={() => Z(!zoom)}
-              src={url}
-              alt={file.name}
-            />
+            >
+              <img
+                style={{
+                  maxWidth: zoom ? "none" : "85vw",
+                  maxHeight: zoom ? "none" : "75dvh",
+                  cursor: zoom ? "zoom-out" : "zoom-in",
+                }}
+                src={url}
+                alt={file.name}
+              />
+            </button>
           </dialog>
         </>
       ) : file.type.startsWith("audio/") ? (

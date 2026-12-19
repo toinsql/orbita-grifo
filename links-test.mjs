@@ -9,6 +9,7 @@ import { io } from "socket.io-client";
 // No connection to a deployed project is made by this test.
 const require = createRequire(import.meta.url);
 process.env.ORBITA_STORE = randomBytes(32).toString("hex");
+let rejectNext = false;
 const rows = new Map(),
   network = globalThis.fetch;
 globalThis.fetch = async (raw, options) => {
@@ -17,6 +18,10 @@ globalThis.fetch = async (raw, options) => {
   assert.equal(url.pathname, "/rest/v1/orbita_spaces");
   if (options.method === "POST") {
     const row = JSON.parse(options.body);
+    if (rejectNext) {
+      rejectNext = false;
+      return new Response(null, { status: 503 });
+    }
     rows.set(row.id, row);
     return new Response(null, { status: 201 });
   }
@@ -75,12 +80,10 @@ try {
   );
   assert(
     (
-      await a
-        .timeout(3000)
-        .emitWithAck("community:appearance", {
-          ...design,
-          banner: "https://example.com",
-        })
+      await a.timeout(3000).emitWithAck("community:appearance", {
+        ...design,
+        banner: "https://example.com",
+      })
     ).error,
   );
   assert(
@@ -135,6 +138,56 @@ try {
   await boot();
   assert.equal((await api(channel)).status, 410);
   assert.equal((await api(publicServer)).status, 200);
+  const host = await connect(),
+    identity = randomUUID();
+  const first = await connect(identity),
+    second = await connect(identity);
+  const confirm = { confirm: "Turma do Sky", group };
+  const send = (s, event, value = confirm) =>
+    s.timeout(3500).emitWithAck("server:" + event, value);
+  assert((await send(host, "leave")).error);
+  assert((await send(first, "delete")).error);
+  assert((await send(host, "delete", { ...confirm, confirm: "Outro" })).error);
+  assert((await send(first, "leave", { confirm: "Errado" })).error);
+  const secret = await send(host, "configure", {
+    op: "channel",
+    name: "Reservado",
+    category: "Local",
+    private: true,
+    minutes: 0,
+    rules: [{ uid: first.me, read: true }],
+  });
+  assert(secret.id);
+  const leaving = [first, second].map((s) => wait(s, "server:removed"));
+  assert((await send(first, "leave")).ok);
+  for (const result of await Promise.all(leaving))
+    assert.equal(result[0], "leave");
+  const returning = await connect(identity);
+  const roster = wait(returning, "community");
+  await send(host, "configure", { op: "welcome", text: "Olá" });
+  assert(!(await roster)[0].threads.some((t) => t.id === secret.id));
+  rejectNext = true;
+  assert((await send(host, "delete")).error);
+  assert.equal((await api(publicServer)).status, 200);
+  const removed = wait(returning, "server:removed");
+  assert((await send(host, "delete")).ok);
+  assert.equal((await removed)[0], "delete");
+  assert.equal((await api(publicServer)).status, 410);
+  await delay(2000);
+  await boot();
+  assert.equal((await api(publicServer)).status, 410);
+  const stale = io(root, {
+    path: "/api/room",
+    addTrailingSlash: false,
+    transports: ["websocket"],
+    forceNew: true,
+  });
+  sockets.push(stale);
+  stale.emit("init", group, { name: "Antigo", identity: owner });
+  assert.equal((await wait(stale, "server:removed"))[0], "delete");
+  console.log(
+    "Leave, multi-session revocation, failed deletion and persistent deletion OK",
+  );
   console.log(
     "Links OK: deleted message, offline profile, storage reload, uses, permissions and revocation",
   );

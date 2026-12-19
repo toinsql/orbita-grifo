@@ -142,6 +142,36 @@ try {
     await gov.locator(".gov-order").first().locator("b").first().innerText(),
     "Comunidade",
   );
+  const drag = async (touch) => {
+    const rows = gov.locator(".gov-order").first().locator(".gov-handle");
+    const first = await rows.nth(0).boundingBox(),
+      second = await rows.nth(1).boundingBox();
+    const x = first.x + first.width / 2,
+      y = first.y + first.height / 2,
+      end = second.y + second.height / 2;
+    if (touch) {
+      const session = await host.context().newCDPSession(host);
+      const dispatch = (type, points) =>
+        session.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+      await dispatch("touchStart", [{ x, y }]);
+      await host.waitForTimeout(350);
+      await dispatch("touchMove", [{ x, y: end }]);
+      await dispatch("touchEnd", []);
+      await session.detach();
+    } else {
+      await host.mouse.move(x, y);
+      await host.mouse.down();
+      await host.mouse.move(x, end, { steps: 6 });
+      await host.mouse.up();
+    }
+  };
+  await drag(false);
+  const top = gov.locator(".gov-order").first().locator("b").first();
+  await top.filter({ hasText: "Conversas" }).waitFor();
+  await host.setViewportSize({ width: 375, height: 812 });
+  await drag(true);
+  await top.filter({ hasText: "Comunidade" }).waitFor();
+  await host.setViewportSize({ width: 1366, height: 820 });
   await close();
   await manage("Transferir propriedade");
   await gov.getByLabel("Novo proprietário").selectOption({ label: "Brisa" });
@@ -151,6 +181,56 @@ try {
   await gov.waitFor({ state: "hidden" });
   await guest.locator(".group-title").click();
   await btn(guest, "Cargos e hierarquia").waitFor();
+  await btn(guest, "Fechar").click();
+  await manage("Sair do servidor");
+  await gov.locator("input").fill("Turma do Sky");
+  await btn(gov, "Confirmar saída").click();
+  await host.getByText("Você saiu do servidor.", { exact: true }).waitFor();
+  assert.equal(await host.evaluate(() => localStorage.group), undefined);
+  await guest.locator(".group-title").click();
+  await btn(guest, "Excluir servidor").click();
+  const panel = guest.locator(".gov-panel");
+  await panel.locator("input").fill("Outro");
+  assert(await btn(panel, "Excluir definitivamente").isDisabled());
+  await panel.locator("input").fill("Turma do Sky");
+  await btn(panel, "Excluir definitivamente").click();
+  await guest.getByText("Servidor excluído.", { exact: true }).waitFor();
+  await host.goto(root);
+  await host.getByText("Servidor excluído.", { exact: true }).waitFor();
+  await host.evaluate(
+    () =>
+      (localStorage.groups = JSON.stringify({
+        servidor1: "Amigos",
+        servidor2: "Equipe",
+      })),
+  );
+  await host.reload();
+  await btn(host, "Servidores").first().click();
+  await btn(host, "Organizar Amigos").click();
+  await host.getByLabel("Pasta neste dispositivo").fill("Turma");
+  await btn(host, "Mover").click();
+  await btn(host, "Organizar Equipe").click();
+  await btn(host, "Turma").click();
+  await host.reload();
+  const folderList = host.locator(".sky-folder");
+  await folderList.getByText("Equipe", { exact: true }).waitFor();
+  assert.equal(await folderList.locator(".sky-row").count(), 2);
+  await host.setViewportSize({ width: 375, height: 812 });
+  await btn(host, "Servidores").first().click();
+  await host.screenshot({ path: folder + "/folders-mobile.png" });
+  await btn(host, "Organizar Equipe").click();
+  await btn(host, "Remover da pasta").click();
+  assert.equal(await folderList.locator(".sky-row").count(), 1);
+  await host.setViewportSize({ width: 1280, height: 800 });
+  await folderList.locator(".sky-row").click();
+  const railFolder = btn(host, "Pasta Turma");
+  await railFolder.waitFor();
+  assert.equal(await railFolder.getAttribute("aria-expanded"), "true");
+  await railFolder.click();
+  assert.equal(await railFolder.getAttribute("aria-expanded"), "false");
+  await railFolder.click();
+  await host.locator(".rail-folder .current").waitFor();
+  console.log("Governance UI OK: leave, delete, stale link, folders");
   assert.deepEqual(errors, []);
   console.log(
     "Governance UI OK: roles, welcome, channels, responsive permissions, live revocation, ordering and transfer",

@@ -5,6 +5,29 @@ import cloud from "./cloud.json";
 const db = createClient(cloud.url, cloud.publishableKey, {
   auth: { flowType: "pkce" },
 });
+export async function syncRemovedServers(user) {
+  const key = "removedServers:" + user;
+  const pending = () => JSON.parse(localStorage.getItem(key) || "[]");
+  const ids = pending();
+  if (!ids.length) return;
+  const { data } = await db.auth.getSession();
+  if (data.session?.user.id !== user) return;
+  const saved = JSON.parse(localStorage.groups || "{}");
+  const codes = ids.filter(
+    (code) => !Object.hasOwn(saved, code) && /^[-a-z0-9]{8,50}$/.test(code),
+  );
+  if (codes.length) {
+    const result = await db
+      .from("bookmarks")
+      .delete()
+      .eq("owner", user)
+      .in("code", codes);
+    if (result.error) return;
+  }
+  const remaining = pending().filter((code) => !ids.includes(code));
+  if (remaining.length) localStorage.setItem(key, JSON.stringify(remaining));
+  else localStorage.removeItem(key);
+}
 export default function Social({ group, save, go }) {
   const [providers, Z] = useState({}),
     [whatsapp, showWhatsApp] = useState(false);
@@ -59,10 +82,15 @@ export default function Social({ group, save, go }) {
         .select(
           "*,a:handles!contacts_sender_fkey(handle),b:handles!contacts_recipient_fkey(handle)",
         );
+      await syncRemovedServers(user);
       const g = await db.from("bookmarks").select();
       if (active) {
         L(r.data || []);
-        for (const item of g.data || []) save(item.code, item.name);
+        const pending = new Set(
+          JSON.parse(localStorage.getItem("removedServers:" + user) || "[]"),
+        );
+        for (const item of g.data || [])
+          if (!pending.has(item.code)) save(item.code, item.name);
       }
     }
     refresh();

@@ -369,4 +369,11 @@ function restrict(group,id) {
     }
   }
 }
-module.exports = { attach, install, codes, restore, restrict };
+function revokeServer(group,creator){
+  for(const link of links.values()){
+    if(link.group!==group || (creator && link.creator!==creator) || expired(link))continue;
+    link.revoked=true;
+    save(link);
+  }
+}
+module.exports = { attach, install, codes, restore, restrict, revokeServer };

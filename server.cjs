@@ -38,10 +38,14 @@ function room(id, name, theme, mode = "scene") {
   };
 }
 const storage = require("./persistence.cjs"),
+  retired = new Set(),
+  closing = new Map(),
   loading = new Map(),
   saved = new WeakMap();
 async function prepare(key) {
+  if(retired.has(key))return;
   const snapshot = await storage.load(key);
+  if(snapshot?.deleted){retired.add(key);return;}
   if (!snapshot) return;
   const rows = snapshot.rooms.map((v) => ({
     ...room(v.id, v.name, v.theme, v.mode),
@@ -61,6 +65,7 @@ async function resolveSpace(id) {
       );
     await loading.get(k);
   }
+  if(closing.has(k)||retired.has(k))return;
   const space = spaces.get(k);
   if (space)
     return {
@@ -102,6 +107,14 @@ io.on("connection", (s) => {
     }
     try {
       if (pending) await pending;
+      const target=key || (event==="init" && typeof id==="string"?"space-"+id:null);
+      if(closing.has(target))await closing.get(target).catch(()=>{});
+      if(!s.connected)return;
+      if(retired.has(target)){
+        s.emit("server:removed","delete");
+        s.disconnect();
+        return;
+      }
       next();
     } catch {
       s.emit("errorMsg", "Não foi possível carregar o grupo. Tente novamente.");
@@ -109,7 +122,7 @@ io.on("connection", (s) => {
     }
   });
   function persist() {
-    if (!space || !hub) return;
+    if (!space || !hub || retired.has(key) || closing.has(key)) return;
     storage.save(key, () => ({
       rooms: space
         .filter((r) => !r.expires)
@@ -259,6 +272,12 @@ io.on("connection", (s) => {
       !/^[-a-z0-9]{8,50}$/.test(id)
     )
       return;
+    if (retired.has("space-"+id) || closing.has("space-"+id)) {
+      if(retired.has("space-"+id))s.emit("server:removed","delete");
+      else s.emit("errorMsg","Servidor em processo de exclusão.");
+      s.disconnect();
+      return;
+    }
     key = "space-" + id;
     s.data.group = id;
     if (!spaces.has(key))
@@ -302,6 +321,28 @@ io.on("connection", (s) => {
       space = null;
       return;
     }
+    s.on("server:delete", async (payload,ack)=>{
+      if(typeof ack!=="function")return;
+      if(!hub.confirmDeletion(payload))return ack({error:"Somente o proprietário pode excluir. Confira o nome do servidor."});
+      if(closing.has(key)||retired.has(key))return ack({error:"Exclusão já iniciada."});
+      const task=storage.retire(key);
+      closing.set(key,task);
+      try {await task;}
+      catch {
+        closing.delete(key);
+        persist();
+        return ack({error:"Não foi possível excluir o servidor. Tente novamente."});
+      }
+      retired.add(key);
+      closing.delete(key);
+      spaces.delete(key);
+      saved.delete(space);
+      require("./links.cjs").revokeServer(id);
+      hub.discardFiles();
+      ack({ok:true});
+      io.to(key).emit("server:removed","delete");
+      io.in(key).disconnectSockets(false);
+    });
     s.join(key);
     summary();
     hub.sync(p || {});

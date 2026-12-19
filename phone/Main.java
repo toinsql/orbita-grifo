@@ -348,7 +348,24 @@ public class Main extends Activity implements RoomLink.Listener {
     }
     main.post(
         () -> {
-          if (link != client || destroyed || client.done) return;
+          if (link != client || destroyed) return;
+          if ("server:removed".equals(key)) {
+            left = true;
+            want = inviteCode = pendingThread = pendingMessage = null;
+            pendingProfile = null;
+            showRooms = false;
+            if (group.equals(prefs.getString("group", "")))
+              prefs.edit().remove("group").remove("room").apply();
+            client.close();
+            link = null;
+            reset();
+            rooms = new JSONArray();
+            status.setText("Escolha um servidor");
+            note("delete".equals(a.optString(1)) ? "Servidor excluído." : "Você saiu do servidor.");
+            startPage();
+            return;
+          }
+          if (client.done) return;
           switch (key) {
             case "connected":
               if (!prefs.contains("identity"))
@@ -425,6 +442,13 @@ public class Main extends Activity implements RoomLink.Listener {
               break;
             case "music:results":
               deck.results(a.optJSONObject(1));
+              break;
+            case "voice:removed":
+              want = inviteCode = null;
+              prefs.edit().remove("room").apply();
+              reset();
+              showRooms = true;
+              connect();
               break;
             case "rooms":
               rooms = a.optJSONArray(1);

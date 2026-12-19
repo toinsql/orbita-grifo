@@ -183,7 +183,7 @@
   width: 42px;
   height: 42px;
   padding: 10px;
-  border-radius: 13px;
+  border-radius: 12px;
   background: #40232b;
   color: var(--brand-text);
 }
@@ -256,7 +256,7 @@
 .sky-invite select {
   border: var(--border);
   background: #14151e;
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 13px;
   color: white;
 }
@@ -346,7 +346,7 @@ input:focus-visible {
   }
   .sky-hero {
     padding: 22px;
-    border-radius: 19px;
+    border-radius: 18px;
   }
   .sky-hero > div {
     max-width: 100%;
@@ -445,7 +445,7 @@ input:focus-visible {
   background: #242534;
   padding: 7px 12px;
   margin: 0 12px 12px;
-  border-radius: 14px;
+  border-radius: 12px;
 }
 .hotel-chat input {
   flex: 1;
@@ -572,7 +572,7 @@ input:focus-visible {
 .body-text pre,
 .body-text code {
   padding: 5px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: #15151d;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -620,7 +620,7 @@ input:focus-visible {
   margin-top: 7px;
 }
 .sky-invite > input {
-  border-radius: 10px;
+  border-radius: 12px;
   background: #10111b;
 }
 .sky-invite select {
@@ -656,4 +656,105 @@ input:focus-visible {
 }
 .sky-destination div {
   min-width: 0;
+}
+
+.sky-notice,
+.sky-folder-row,
+.sky-folder summary,
+.sky-folder-edit > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sky-notice {
+  justify-content: space-between;
+  color: #f4eff2;
+  padding: 8px 14px;
+  background: #41232b;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.sky-folder {
+  margin-top: 18px;
+  padding-left: 12px;
+  border-left: 2px solid #683340;
+}
+.sky-folder summary {
+  cursor: pointer;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.sky-folder summary svg {
+  color: var(--brand-text);
+  width: 18px;
+}
+.sky-folder:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+.sky-folder summary span {
+  color: #c0b9c3;
+  margin-left: auto;
+}
+.sky-folder-row {
+  margin-top: 8px;
+}
+.sky-folder-row .sky-row {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.sky-folder-row .sky-row svg {
+  flex: none;
+}
+.sky-folder-row > button:last-child:not(:only-child) {
+  width: 46px;
+  height: 46px;
+  color: #ffd2d6;
+}
+.sky-folder-edit {
+  padding: 12px 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.sky-folder-edit label {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.sky-folder-edit input {
+  width: 100%;
+  padding: 12px;
+  background: #101015;
+  border-radius: 8px;
+  font-size: 16px;
+}
+.sky-folder-edit button {
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  background: #302e3a;
+}
+.sky-folder-edit button[type="submit"] {
+  background: var(--brand);
+}
+.sky-folder-edit button:disabled {
+  opacity: 0.5;
+}
+.rail-folder {
+  display: grid;
+  gap: 6px;
+  border-radius: 18px;
+  background: #322630;
+  padding-bottom: 4px;
+}
+.rail-folder > button:first-child {
+  color: var(--brand-text);
+  background: transparent;
+}
+.rail-folder > button:first-child:hover {
+  background: #54333c;
 }

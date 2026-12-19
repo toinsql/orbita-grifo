@@ -74,6 +74,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
     uid,
     role: g.owner === uid ? "Dono" : "Membro",
   };
+  delete member.left;
   g.users.set(uid, member);
   g.connections.set(s.id, { s, uid, recheck });
   function refreshAccess(){
@@ -127,7 +128,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
       me: to,
       welcome:g.welcome,
       roleSettings:g.roleSettings,
-      settingsVersion:1,
+      settingsVersion:2,
       name: g.name,
       members,
       threads,
@@ -241,6 +242,32 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
   // Keep a single timer per connected server. Expired channels are also
   // rejected at read and write time, independently of this cleanup.
   if(!g.expiryTimer) g.expiryTimer=setInterval(expireChannels,15000).unref();
+  s.on("server:leave",(value,ack)=>{
+    if(typeof ack!=="function")return;
+    if(uid===g.owner)return ack({error:"Transfira a propriedade antes de sair."});
+    if(value?.confirm!==g.name)return ack({error:"Confira o nome do servidor."});
+    member.role="Membro";
+    member.left=true;
+    g.sharedProfiles.delete(uid);
+    // Keep moderation denials, friendships and private history on re-entry.
+    for(const target of [...g.threads.values(),...g.voice.values()]){
+      if(!target.rules)continue;
+      target.rules=target.rules.filter(rule=>{
+        if(rule.uid!==uid)return true;
+        for(const field of ["read","post","files"])if(rule[field]===true)delete rule[field];
+        return Object.keys(rule).length>1;
+      });
+    }
+    require("./links.cjs").revokeServer(s.data.group,uid);
+    log("Saiu do servidor");
+    ack({ok:true});
+    for(const c of [...g.connections.values()])if(c.uid===uid){
+      c.s.emit("server:removed","leave");
+      c.s.disconnect();
+    }
+    persist();
+    broadcast();
+  });
   s.on("server:configure",(v,ack)=>{
     if(typeof ack!=="function") return;
     if(!permit(2))return ack({error:"Aguarde um momento antes de salvar."});
@@ -372,7 +399,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
         if (
           uid !== g.owner ||
           !other ||
-          other.uid === uid ||
+          other.uid === uid || other.left ||
           !["Moderador", "Membro", ...g.roles].includes(title)
         )
           return;
@@ -581,6 +608,13 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
   }
   return {
     tell,
+    confirmDeletion(value){
+      return uid===g.owner && value?.confirm===g.name && value?.group===s.data.group;
+    },
+    discardFiles(){
+      for(const t of g.threads.values())for(const m of t.messages)
+        if(m.file?.key)uploads.discard(m.file.key);
+    },
     audience(v) {
       const ids = v?.thread ? g.threads.get(v.thread)?.members : [uid, v?.to];
       if (
