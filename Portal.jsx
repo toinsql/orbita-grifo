@@ -304,7 +304,7 @@ function Preview({ path, close, inside }) {
           <div
             className="sky-destination"
             style={{
-              backgroundColor: info.banner || "#483780",
+              backgroundColor: info.banner || "#872836",
               ...(info.cover && {
                 backgroundImage:
                   "linear-gradient(90deg,#111123b8,#14132799),url(" +
@@ -613,9 +613,9 @@ function Home({ preview }) {
                 <svg aria-hidden="true" viewBox="0 0 330 245">
                   <defs>
                     <linearGradient id="orb" x2=".65" y2="1">
-                      <stop stopColor="#f3cffc" />
-                      <stop offset=".44" stopColor="#9580fa" />
-                      <stop offset="1" stopColor="#393380" />
+                      <stop stopColor="#ffd9cd" />
+                      <stop offset=".44" stopColor="#f4354c" />
+                      <stop offset="1" stopColor="#821828" />
                     </linearGradient>
                   </defs>
                   <g transform="rotate(-24 165 120)">
@@ -624,7 +624,7 @@ function Home({ preview }) {
                       cy="124"
                       rx="159"
                       ry="44"
-                      stroke="#a8caff"
+                      stroke="#ff9fa4"
                       strokeWidth="3"
                       fill="none"
                     />

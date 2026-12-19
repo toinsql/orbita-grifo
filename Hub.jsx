@@ -1,3 +1,5 @@
+import { Governance } from "./Governance";
+import { Megaphone } from "lucide-react";
 import { Extras, Text } from "./Composer";
 import { origin } from "./clients";
 import { ask, Invite } from "./Portal";
@@ -58,7 +60,15 @@ export function useHub(group) {
     [view, show] = useState(""),
     [unread, U] = useState({}),
     [pane, P] = useState(""),
-    [focus, F] = useState(null);
+    [focus, F] = useState(null),
+    [notify, setNotify] = useState(
+      localStorage.getItem("alerts:" + group) || "all",
+    ),
+    [welcome, setWelcome] = useState("");
+  const currentData = useRef(data);
+  currentData.current = data;
+  const alerts = useRef(notify);
+  alerts.current = notify;
   const active = useRef(view);
   active.current = view;
   const go = (id) => {
@@ -69,11 +79,33 @@ export function useHub(group) {
   };
   useEffect(() => {
     const changed = (id, seq, from) => {
+      const d = currentData.current;
+      if (
+        from === d.me ||
+        alerts.current === "none" ||
+        (alerts.current === "dm" &&
+          !d.threads.find((t) => t.id === id)?.members)
+      )
+        return;
       if (id !== active.current)
         U((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
     };
     const connected = (d) => {
       set(d);
+      if (
+        active.current &&
+        active.current !== "friends" &&
+        !d.threads.some((t) => t.id === active.current)
+      ) {
+        sessionStorage.removeItem("focusMessage");
+        go("geral");
+      }
+      if (
+        d.welcome &&
+        localStorage.getItem("welcome:" + group + ":" + d.me) !== d.welcome
+      )
+        setWelcome(d.welcome);
+      else setWelcome("");
       const saved = JSON.parse(localStorage.groups || "{}");
       if (sessionStorage.newGroup === group) {
         sessionStorage.removeItem("newGroup");
@@ -116,6 +148,17 @@ export function useHub(group) {
     P("person");
   };
   return {
+    notify,
+    changeAlerts(value) {
+      setNotify(value);
+      localStorage.setItem("alerts:" + group, value);
+      if (value !== "all") U({});
+    },
+    welcome,
+    dismissWelcome() {
+      localStorage.setItem("welcome:" + group + ":" + data.me, welcome);
+      setWelcome("");
+    },
     appearance,
     data,
     me,
@@ -179,7 +222,7 @@ function Person({ p, h }) {
       onClick={() => h.person(p)}
     >
       <Badge p={p} />
-      <b>
+      <b style={{ color: p.color }}>
         {p.name}
         {p.activity && (
           <small style={{ display: "block" }}>♫ {p.activity}</small>
@@ -237,6 +280,10 @@ export function Sidebar({
         ) : (
           <Badge p={h.who(t.members.find((x) => x !== data.me))} />
         )
+      ) : t.restricted ? (
+        <Lock />
+      ) : t.announcement ? (
+        <Megaphone />
       ) : (
         <Hash />
       ),
@@ -340,12 +387,27 @@ export function Sidebar({
                   }
                 : undefined
             }
-            onClick={() => h.P(direct ? "newdm" : "manage")}
+            onClick={() => {
+              P("");
+              h.P(direct ? "newdm" : "manage");
+            }}
           >
             <b>{direct ? "Mensagens diretas" : data.name || "Concord Sky"}</b>
             {direct ? <Plus /> : <ChevronDown />}
           </button>
           <nav>
+            {!direct && h.welcome && (
+              <div className="server-welcome">
+                <IconButton
+                  label="Dispensar boas-vindas"
+                  onClick={h.dismissWelcome}
+                >
+                  <X />
+                </IconButton>
+                <strong>Boas-vindas</strong>
+                {h.welcome}
+              </div>
+            )}
             {direct ? (
               <>
                 {nav("friends", "Amigos", <Users />)}
@@ -435,8 +497,12 @@ export function Sidebar({
                           >
                             <Icon />
                             <b>{v.name}</b>
-                            {v.locked && <Lock />}
-                            {!!v.count && <small>{v.count}</small>}
+                            {(v.locked || v.restricted) && <Lock />}
+                            {!!v.count && (
+                              <small>
+                                {v.count}/{v.capacity}
+                              </small>
+                            )}
                           </button>
                           {room?.id === v.id && deck.d?.token && (
                             <button
@@ -517,7 +583,7 @@ export function Sidebar({
           </div>
         </aside>
       </div>
-      <Manage {...{ h, room, open, join }} />
+      <Manage {...{ h, room, rooms, open, join }} />
     </>
   );
 }
@@ -645,7 +711,7 @@ function ServerAppearance({ h }) {
     </details>
   );
 }
-function Manage({ h, room, open, join }) {
+function Manage({ h, room, rooms, open, join }) {
   const { pane, P, me, admin, data, focus } = h;
   const peer = focus && (h.who(focus.uid) || (focus.shared && focus)),
     [name, N] = useState(""),
@@ -663,6 +729,79 @@ function Manage({ h, room, open, join }) {
       close();
     };
   const members = data.members.filter((p) => p.uid !== data.me);
+  if (data.settingsVersion && !["person", "newdm"].includes(pane))
+    return (
+      <Governance
+        key={pane}
+        h={h}
+        rooms={rooms}
+        renderPerson={(p) => <Person p={p} h={h} />}
+        overview={
+          <>
+            {h.appearance.description && <p>{h.appearance.description}</p>}
+            {admin && (
+              <>
+                <ServerAppearance h={h} />
+                <label>
+                  Nome do servidor
+                  <input
+                    maxLength={32}
+                    placeholder={data.name}
+                    value={name}
+                    onChange={(e) => N(e.target.value)}
+                  />
+                </label>
+                <button
+                  disabled={!name.trim()}
+                  onClick={() => run("rename", { name })}
+                >
+                  Renomear grupo
+                </button>
+              </>
+            )}
+            <h3>Notificações</h3>
+            <label>
+              Indicadores de mensagens neste dispositivo
+              <select
+                value={h.notify}
+                onChange={(e) => h.changeAlerts(e.target.value)}
+              >
+                <option value="all">Todas as conversas</option>
+                <option value="dm">Apenas mensagens diretas</option>
+                <option value="none">Silenciar indicadores</option>
+              </select>
+            </label>
+            <h3>Acesso ao servidor</h3>
+            <p>
+              O servidor pode armazenar mensagens recentes. Anexos são
+              temporários. O link do grupo dá acesso aos canais públicos.
+            </p>
+            <div className="gov-actions">
+              <button
+                onClick={() => {
+                  close();
+                  open("Convidar amigos");
+                }}
+              >
+                <UserPlus />
+                Convidar amigos
+              </button>
+              <button onClick={() => P("newdm")}>Criar conversa privada</button>
+              {admin && room && (
+                <button
+                  onClick={() => {
+                    socket.emit("voice:lock");
+                    close();
+                  }}
+                >
+                  {room.locked ? "Destrancar" : "Trancar"} {room.name}
+                </button>
+              )}
+            </div>
+          </>
+        }
+      />
+    );
   return (
     <div
       className="overlay hub-modal"
@@ -695,6 +834,7 @@ function Manage({ h, room, open, join }) {
                 />
               </label>
               <input
+                aria-label="Nome do canal"
                 placeholder="Nome do canal"
                 value={name}
                 maxLength={32}
@@ -734,6 +874,7 @@ function Manage({ h, room, open, join }) {
               {ids.length > 1 && (
                 <input
                   value={name}
+                  aria-label="Nome do grupo privado"
                   placeholder="Nome do grupo privado"
                   onChange={(e) => N(e.target.value)}
                 />
@@ -749,6 +890,17 @@ function Manage({ h, room, open, join }) {
           {pane === "manage" && (
             <>
               {h.appearance.description && <p>{h.appearance.description}</p>}
+              <label className="server-alert-choice">
+                Indicadores de mensagens neste dispositivo
+                <select
+                  value={h.notify}
+                  onChange={(e) => h.changeAlerts(e.target.value)}
+                >
+                  <option value="all">Todas as conversas</option>
+                  <option value="dm">Apenas mensagens diretas</option>
+                  <option value="none">Silenciar indicadores</option>
+                </select>
+              </label>
               {admin && <ServerAppearance h={h} />}
               <p>
                 O servidor pode armazenar mensagens recentes. Anexos são
@@ -762,6 +914,7 @@ function Manage({ h, room, open, join }) {
               {admin && (
                 <>
                   <input
+                    aria-label="Nome do grupo ou cargo"
                     placeholder="Nome do grupo ou cargo"
                     value={name}
                     onChange={(e) => N(e.target.value)}
@@ -772,7 +925,7 @@ function Manage({ h, room, open, join }) {
                   >
                     Renomear grupo
                   </button>
-                  {me.role === "Dono" && (
+                  {me.role === "Dono" && !data.settingsVersion && (
                     <button
                       disabled={!name.trim()}
                       onClick={() => run("role", { name })}
@@ -793,6 +946,7 @@ function Manage({ h, room, open, join }) {
                       {room.locked ? "Destrancar" : "Trancar"} {room.name}
                     </button>
                   )}
+
                   <strong>Registro da moderação</strong>
                   {[...data.reports, ...data.audit].map((v, i) => (
                     <p key={i}>
@@ -853,6 +1007,7 @@ function Manage({ h, room, open, join }) {
                     {peer.blocked ? "Desbloquear" : "Bloquear"}
                   </button>
                   <input
+                    aria-label="Motivo da denúncia"
                     placeholder="Motivo da denúncia"
                     maxLength={32}
                     value={name}
@@ -877,7 +1032,9 @@ function Manage({ h, room, open, join }) {
                       ))}
                     </select>
                   )}
-                  {admin && peer.role !== "Dono" && (
+                  {(data.settingsVersion
+                    ? peer.canModerate
+                    : admin && peer.role !== "Dono") && (
                     <>
                       {["mute", "kick", "ban"].map((type, i) => (
                         <button
@@ -1025,7 +1182,15 @@ export function HubView({ h, P, room, open }) {
             <Headphones />
           </IconButton>
         )}
-        {!direct && (
+        {thread && h.admin && h.data.settingsVersion && !direct && (
+          <IconButton
+            label="Editar canal"
+            onClick={() => h.P("edit:" + thread.id)}
+          >
+            <Settings />
+          </IconButton>
+        )}
+        {!direct && !thread?.restricted && (
           <IconButton
             label={thread ? "Compartilhar canal" : "Compartilhar meu perfil"}
             onClick={() =>
@@ -1052,7 +1217,17 @@ export function HubView({ h, P, room, open }) {
         {view === "friends" ? (
           <Directory h={h} />
         ) : thread ? (
-          <Thread key={thread.id} h={h} share={S} />
+          <Thread
+            key={
+              thread.id +
+              ":" +
+              thread.permissions?.post +
+              ":" +
+              thread.permissions?.files
+            }
+            h={h}
+            share={S}
+          />
         ) : (
           <div className="friend-empty">Conectando ao canal…</div>
         )}
@@ -1083,6 +1258,8 @@ export function HubView({ h, P, room, open }) {
 function Thread({ h, share }) {
   const { thread: t, data, who } = h,
     id = t.id;
+  const canWrite = t.permissions?.post !== false,
+    canAttach = t.permissions?.files !== false;
   const [rows, R] = useState([]),
     [draft, D] = useState(""),
     [file, F] = useState(),
@@ -1168,7 +1345,7 @@ function Thread({ h, share }) {
     [failure, H] = useState(null);
   useEffect(() => () => controller.current?.abort(), []);
   async function attach(f) {
-    if (!f || edit) return;
+    if (!canAttach || !f || edit) return;
     controller.current?.abort();
     const abort = (controller.current = new AbortController());
     G(0);
@@ -1249,7 +1426,14 @@ function Thread({ h, share }) {
           <h2>{h.title(t)}</h2>
           {t.members
             ? "Somente os participantes têm acesso à conversa."
-            : "Aqui começa a conversa do canal."}
+            : t.announcement
+              ? "Canal de anúncios"
+              : t.restricted
+                ? "Canal de acesso restrito"
+                : "Aqui começa a conversa do canal."}
+          {t.until > 0 && (
+            <p>Disponível até {new Date(t.until).toLocaleString("pt-BR")}</p>
+          )}
         </div>
         {rows
           .filter(
@@ -1273,6 +1457,7 @@ function Thread({ h, share }) {
                   const a = swipe.current,
                     b = e.changedTouches[0];
                   if (
+                    canWrite &&
                     a &&
                     b.clientX - a.clientX > 70 &&
                     Math.abs(b.clientY - a.clientY) < 30
@@ -1287,7 +1472,9 @@ function Thread({ h, share }) {
                   <Badge p={peer || m} />
                 </button>
                 <div>
-                  <strong style={{ color: palette[m.avatar] }}>{m.name}</strong>{" "}
+                  <strong style={{ color: peer?.color || palette[m.avatar] }}>
+                    {m.name}
+                  </strong>{" "}
                   <time>
                     {new Date(m.time).toLocaleString("pt-BR", {
                       dateStyle: "short",
@@ -1358,7 +1545,7 @@ function Thread({ h, share }) {
                       ))}
                   </div>
                   <div className="post-actions">
-                    {!t.members && (
+                    {!t.members && !t.restricted && (
                       <IconButton
                         label="Compartilhar mensagem"
                         onClick={() =>
@@ -1375,6 +1562,7 @@ function Thread({ h, share }) {
                       <Smile />
                     </IconButton>
                     <IconButton
+                      disabled={!canWrite}
                       label="Responder"
                       onClick={() => {
                         clear();
@@ -1389,7 +1577,7 @@ function Thread({ h, share }) {
                         <Pin />
                       </IconButton>
                     )}
-                    {mine && (
+                    {mine && canWrite && (
                       <IconButton
                         label="Editar"
                         onClick={() => {
@@ -1402,7 +1590,12 @@ function Thread({ h, share }) {
                         <Pencil />
                       </IconButton>
                     )}
-                    {(mine || (h.admin && !t.members)) && (
+                    {(mine ||
+                      (!t.members &&
+                        (h.me.role === "Dono" ||
+                          peer?.canModerate ||
+                          (!peer && h.admin) ||
+                          (!h.data.settingsVersion && h.admin)))) && (
                       <IconButton
                         label="Excluir"
                         onClick={async () =>
@@ -1434,117 +1627,134 @@ function Thread({ h, share }) {
           })}
         <div ref={end} />
       </div>
-      <form className="composer" onSubmit={send}>
-        {progress !== null && (
-          <div>
-            <progress value={progress} max="100" />
-            {progress}%
-            <button type="button" onClick={() => controller.current.abort()}>
-              Cancelar
-            </button>
-          </div>
-        )}
-        {failure && (
-          <div role="alert">
-            {failure.message}
-            <button type="button" onClick={() => attach(failure.file)}>
-              Reenviar
-            </button>
-          </div>
-        )}
-        {(edit || file || reply || options != null) && (
-          <div>
-            {edit
-              ? "Editar mensagem"
-              : reply
-                ? "Respondendo a " + reply.name
-                : file?.name}
-            {options != null && (
-              <div style={{ flex: 1, maxHeight: "32dvh", overflow: "auto" }}>
-                {options.map((v, i) => (
-                  <div key={i} style={{ display: "flex" }}>
-                    <input
-                      autoFocus={i === 0}
-                      required
-                      maxLength={45}
-                      placeholder={"Opção " + (i + 1)}
-                      value={v}
-                      onChange={(e) =>
-                        O(options.map((x, j) => (i === j ? e.target.value : x)))
-                      }
-                    />
-                    {options.length > 2 && (
-                      <IconButton
-                        label="Remover opção"
-                        onClick={() => O(options.filter((_, j) => i !== j))}
-                      >
-                        <X />
-                      </IconButton>
-                    )}
-                  </div>
-                ))}
-                {options.length < 6 && (
-                  <button type="button" onClick={() => O([...options, ""])}>
-                    + Adicionar opção
-                  </button>
-                )}
-              </div>
-            )}
-            <IconButton label="Cancelar" onClick={clear}>
-              <X />
-            </IconButton>
-          </div>
-        )}
-        <div>
-          <input
-            hidden
-            type="file"
-
-            ref={upload}
-            onChange={(e) => {
-              attach(e.target.files[0]);
-              e.target.value = "";
-            }}
-          />
-          {!edit && (
-            <>
-              <IconButton label="Anexar" onClick={() => upload.current.click()}>
-                <Paperclip />
-              </IconButton>
-              <Extras
-                attach={attach}
-                insert={(x) => {
-                  D((v) => (v + x).slice(0, 1600));
-                  input.current.focus();
-                }}
-                locked={progress !== null}
-              />
-              <IconButton label="Enquete" onClick={() => O(["", ""])}>
-                <BarChart3 />
-              </IconButton>
-            </>
-          )}
-          <input
-            ref={input}
-            value={draft}
-            maxLength={1600}
-            placeholder={
-              options ? "Pergunta da enquete" : "Mensagem em " + h.title(t)
-            }
-            onChange={(e) => {
-              D(e.target.value);
-              if (Date.now() - last.current > 1300) {
-                socket.emit("thread:typing", id);
-                last.current = Date.now();
-              }
-            }}
-          />
-          <button aria-label="Enviar mensagem">
-            <SendHorizontal />
-          </button>
+      {!canWrite ? (
+        <div className="channel-readonly">
+          {h.me?.muted
+            ? "A moderação silenciou seu chat."
+            : "Você pode ler e reagir neste canal."}
         </div>
-        <small>{typing && who(typing)?.name + " está digitando…"}</small>
-      </form>
+      ) : (
+        <form className="composer" onSubmit={send}>
+          {progress !== null && (
+            <div>
+              <progress value={progress} max="100" />
+              {progress}%
+              <button type="button" onClick={() => controller.current.abort()}>
+                Cancelar
+              </button>
+            </div>
+          )}
+          {failure && (
+            <div role="alert">
+              {failure.message}
+              <button type="button" onClick={() => attach(failure.file)}>
+                Reenviar
+              </button>
+            </div>
+          )}
+          {(edit || file || reply || options != null) && (
+            <div>
+              {edit
+                ? "Editar mensagem"
+                : reply
+                  ? "Respondendo a " + reply.name
+                  : file?.name}
+              {options != null && (
+                <div style={{ flex: 1, maxHeight: "32dvh", overflow: "auto" }}>
+                  {options.map((v, i) => (
+                    <div key={i} style={{ display: "flex" }}>
+                      <input
+                        autoFocus={i === 0}
+                        required
+                        maxLength={45}
+                        placeholder={"Opção " + (i + 1)}
+                        value={v}
+                        onChange={(e) =>
+                          O(
+                            options.map((x, j) =>
+                              i === j ? e.target.value : x,
+                            ),
+                          )
+                        }
+                      />
+                      {options.length > 2 && (
+                        <IconButton
+                          label="Remover opção"
+                          onClick={() => O(options.filter((_, j) => i !== j))}
+                        >
+                          <X />
+                        </IconButton>
+                      )}
+                    </div>
+                  ))}
+                  {options.length < 6 && (
+                    <button type="button" onClick={() => O([...options, ""])}>
+                      + Adicionar opção
+                    </button>
+                  )}
+                </div>
+              )}
+              <IconButton label="Cancelar" onClick={clear}>
+                <X />
+              </IconButton>
+            </div>
+          )}
+          <div>
+            <input
+              hidden
+              type="file"
+
+              ref={upload}
+              onChange={(e) => {
+                attach(e.target.files[0]);
+                e.target.value = "";
+              }}
+            />
+            {!edit && (
+              <>
+                {canAttach && (
+                  <IconButton
+                    label="Anexar"
+                    onClick={() => upload.current.click()}
+                  >
+                    <Paperclip />
+                  </IconButton>
+                )}
+                <Extras
+                  attach={attach}
+                  insert={(x) => {
+                    D((v) => (v + x).slice(0, 1600));
+                    input.current.focus();
+                  }}
+                  locked={!canAttach || progress !== null}
+                />
+                <IconButton label="Enquete" onClick={() => O(["", ""])}>
+                  <BarChart3 />
+                </IconButton>
+              </>
+            )}
+            <input
+              ref={input}
+              value={draft}
+              maxLength={1600}
+              placeholder={
+                options ? "Pergunta da enquete" : "Mensagem em " + h.title(t)
+              }
+              onChange={(e) => {
+                D(e.target.value);
+                if (Date.now() - last.current > 1300) {
+                  socket.emit("thread:typing", id);
+                  last.current = Date.now();
+                }
+              }}
+            />
+            <button aria-label="Enviar mensagem">
+              <SendHorizontal />
+            </button>
+          </div>
+          <small>{typing && who(typing)?.name + " está digitando…"}</small>
+        </form>
+      )}
     </div>
   );
 }

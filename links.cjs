@@ -61,6 +61,7 @@ function describe(l, space, g) {
     if (
       !room ||
       room.private ||
+      require("./permissions.cjs").restricted(g.voice?.get(room.id)) ||
       (room.locked && !l.locked) ||
       (l.kind === "hotel" && room.mode !== "hotel")
     )
@@ -69,8 +70,7 @@ function describe(l, space, g) {
   } else if (l.kind === "channel" || l.kind === "message") {
     const t = g.threads.get(l.kind === "channel" ? l.target : l.thread);
     if (
-      !t ||
-      t.members ||
+      !require("./permissions.cjs").shareable(t) ||
       (l.kind === "message" && !t.messages.some((m) => m.mid === l.target))
     )
       return;
@@ -143,6 +143,7 @@ function attach(s, get) {
       if (
         !room ||
         room.private ||
+        hub.voiceRestricted(room.id) ||
         (room.locked && !hub.admin()) ||
         (kind === "hotel" && room.mode !== "hotel")
       )
@@ -359,4 +360,13 @@ function install(app, resolve, grant) {
     );
   });
 }
-module.exports = { attach, install, codes, restore };
+function restrict(group,id) {
+  for(const link of links.values()) {
+    if(link.group===group && !expired(link) &&
+      (link.room===id || (link.kind==="channel" && link.target===id) || (link.kind==="message" && link.thread===id))) {
+      link.revoked=true;
+      save(link);
+    }
+  }
+}
+module.exports = { attach, install, codes, restore, restrict };

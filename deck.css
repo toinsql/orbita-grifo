@@ -56,7 +56,7 @@
 }
 .sky-deck button[aria-pressed="true"],
 .sky-deck .deck-add {
-  background: #7356d8;
+  background: var(--brand);
   color: white;
 }
 .deck-top,
@@ -76,11 +76,11 @@
 }
 .bot-title svg,
 .sky-person svg {
-  color: #b79aff;
+  color: var(--brand-text);
 }
 .bot-title em,
 .sky-person em {
-  background: #7865e0;
+  background: var(--brand);
   color: white;
   font-size: 9px;
   padding: 3px 5px;
@@ -201,7 +201,7 @@
 }
 .lounge .add-bot {
   background: #31264c;
-  color: #d4c3ff;
+  color: var(--brand-text);
 }
 @media (max-width: 700px) {
   .sky-deck.expanded {
@@ -256,7 +256,7 @@
   }
 }
 .track-wave {
-  background: linear-gradient(115deg, #30244b, #1c233c);
+  background: linear-gradient(115deg, #40232b, #1c233c);
   padding: 12px;
   border-radius: 12px;
   display: grid;
@@ -273,7 +273,7 @@
 .track-wave progress,
 .track-wave input {
   width: 100%;
-  accent-color: #b59cff;
+  accent-color: var(--brand-text);
   height: 6px;
   padding: 0;
 }
@@ -290,7 +290,7 @@
 }
 .scrub input {
   padding: 0;
-  accent-color: #a88cff;
+  accent-color: var(--brand-bright);
   min-width: 20px;
   flex: 1;
   height: 22px;
@@ -332,7 +332,7 @@
 .sky-deck .sky-live input {
   width: 17px;
   height: 17px;
-  accent-color: #9167ff;
+  accent-color: var(--brand-bright);
 }
 .sky-deck.expanded > .deck-top {
   position: sticky;

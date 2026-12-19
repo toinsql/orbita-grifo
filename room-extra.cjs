@@ -21,7 +21,7 @@ module.exports = function extras(io, s, get) {
       room.mode !== "scene"
     )
       return;
-    const cap = v.mode === "scene" && v.scene !== 1 ? 8 : 18;
+    const cap = Math.min(room.limit||18,v.mode === "scene" && v.scene !== 1 ? 8 : 18);
     const people = Object.values(room.people);
     if (people.length > cap)
       return s.emit(

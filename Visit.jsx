@@ -4,7 +4,7 @@ import { io } from "socket.io-client";
 import { origin } from "./clients";
 import { World, Lounge } from "./Lounge";
 import { Headphones, X, SendHorizontal } from "lucide-react";
-export function Visit({ group, id, close, call, toast }) {
+export function Visit({ group, id, close, call, toast, restricted }) {
   const [socket] = useState(() =>
     io(origin, {
       path: "/api/room",
@@ -33,6 +33,7 @@ export function Visit({ group, id, close, call, toast }) {
       socket.emit("wallet:get");
     });
     socket.on("state", R);
+    socket.on("voice:removed", ()=>{toast("Você não tem mais acesso ao Hotel.");close();});
     socket.on("wallet", W);
     socket.on("position", (key, pos) =>
       R((r) =>
@@ -58,7 +59,7 @@ export function Visit({ group, id, close, call, toast }) {
     <main className="visit">
       <header>
         <b>{room?.name || "Sky Hotel"}</b>
-        {room && <button onClick={() => V(true)}>Convidar</button>}
+        {room && !restricted && <button onClick={() => V(true)}>Convidar</button>}
         {wallet && (
           <button onClick={() => S(!shop)}>★ {wallet.balance} · Loja</button>
         )}

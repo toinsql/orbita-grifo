@@ -48,7 +48,7 @@
   color: #bcbdd1;
 }
 .sky-side [aria-current] {
-  background: #383252;
+  background: #40232b;
   color: #d2c5ff;
 }
 .sky-self,
@@ -85,7 +85,7 @@
 }
 .sky-scroll a,
 .sky-card a {
-  color: #c2b4ff;
+  color: var(--brand-text);
   text-decoration: none;
   font-weight: 700;
 }
@@ -95,7 +95,7 @@
   overflow: hidden;
   padding: clamp(25px, 3vw, 48px);
   border-radius: 24px;
-  background: linear-gradient(110deg, #28273f, #31295a 62%, #424079);
+  background: linear-gradient(110deg, #28273f, #40232b 62%, #682f3b);
   border: var(--border);
 }
 .sky-hero > div {
@@ -151,7 +151,7 @@
 .sky-hero .sky-cta,
 .sky-card .sky-cta,
 .sky-dialog button:last-child {
-  background: #7853e4 !important;
+  background: var(--brand) !important;
   color: white !important;
 }
 .sky-home button:hover,
@@ -184,8 +184,8 @@
   height: 42px;
   padding: 10px;
   border-radius: 13px;
-  background: #383153;
-  color: #bdabff;
+  background: #40232b;
+  color: var(--brand-text);
 }
 .sky-short button:nth-child(2) svg:first-child {
   background: #243c50;
@@ -285,13 +285,13 @@
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {
-  outline: 2px solid #b3a0ff;
+  outline: 2px solid var(--brand-text);
   outline-offset: 2px;
 }
 * {
   scrollbar-width: thin;
   scrollbar-color: #55516b transparent;
-  accent-color: #9c80ff;
+  accent-color: var(--brand-bright);
 }
 @media (max-width: 1050px) {
   .sky-short button {
@@ -464,7 +464,7 @@ input:focus-visible {
 }
 .sky-file a {
   display: block;
-  color: #baaaff;
+  color: var(--brand-text);
   overflow-wrap: anywhere;
 }
 .sky-file dialog {
@@ -565,7 +565,7 @@ input:focus-visible {
   color: #b3bcff;
 }
 .body-text mark {
-  background: #4a407b;
+  background: #51242e;
   color: #dcd5ff;
   border-radius: 4px;
 }

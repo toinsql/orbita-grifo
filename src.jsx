@@ -518,6 +518,11 @@ function App() {
           : { ...r, people: { ...r.people, [id]: { ...r.people[id], pos } } },
       ),
     );
+    socket.on("voice:removed", () => {
+      wanted = null;
+      reset();
+      C(false);
+    });
     socket.on("errorMsg", toast);
     socket.on("state", (v) => {
       if (active !== v.id) {
@@ -780,6 +785,7 @@ function App() {
         <Visit
           key={visit}
           id={visit}
+          restricted={rooms.find(r=>r.id===visit)?.restricted}
           group={space}
           close={() => visitRoom(null)}
           call={room}
@@ -816,7 +822,7 @@ function App() {
                 <Users />
                 {people.length}/{room.capacity || 8}
               </button>
-              {!room.private && (
+              {!room.private && !rooms.find(r=>r.id===room.id)?.restricted && (
                 <button
                   className="invite"
                   onClick={() => open("Convidar amigos")}

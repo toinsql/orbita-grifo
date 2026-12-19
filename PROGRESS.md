@@ -8,7 +8,7 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 | 2–4 · Interface | Testado parcialmente | Início em nove resoluções, navegação móvel, perfil, convite, sala e mensagens. Faltam navegação global, histórico, redimensionamento e paridade nativa |
 | 5 · Conta | Implementado em parte | WhatsApp Premium apenas informativo, testado. Recuperação, vínculo e exportação aguardam provedores e testes reais. Sincronização de perfil é manual, sem somar saldos |
 | 6–7 · Presença | Em desenvolvimento | Ausência, privacidade, Não perturbe e título opcional do Sky Música. Faltam jogos externos e MediaSession |
-| 8–9 · Comunidades | Testado parcialmente | DMs, sala privada e rejeição de terceiro. Aparência do servidor e convites personalizados testados. Permissões por canal, hierarquia completa, chamadas nativas e administração avançada pendentes |
+| 8–9 · Comunidades | Testado parcialmente | DMs, sala privada e rejeição de terceiro. Aparência do servidor e convites personalizados testados. Testes locais de hierarquia, cor e atribuição de cargos, regras por pessoa e cargo, salas restritas, avisos e transferência de propriedade. Faltam chamadas nativas, administração adicional e publicação desta revisão |
 | 10 · Convites | Testado parcialmente | HTTP, QR, aceitação única, sala trancada, prévia web e links antigos. Android físico e associações após atualização pendentes |
 | 11–12 · Mídia | Testado parcialmente | Edge com fontes simuladas, mídia Java e autorização de desenho. Faltam medições em hardware e chamadas prolongadas |
 | 13 · Hotel | Testado parcialmente | Visita em chamada, A*, colisão, compra e recompensa diária. Loja e progresso são por servidor. Faltam editor completo, emotes, presentes, missões e minijogos adicionais |
@@ -55,3 +55,13 @@ Os arquivos públicos para Windows, Windows Lite e Linux, além de SHA256SUMS.tx
 ## Retomada
 
 Executar npm ci, npm run build, npm test e npm run test:integration. A integração Java usa phone/test e requer o SDK descrito em COMPILAR.md. Verificar o estado do Render e /api/version antes de testar os pacotes. Validar vínculo e restauração com contas de teste. Não publicar APK com outro certificado.
+
+## Administração e identidade visual · 18/12/2026
+
+A cor principal solicitada é o vermelho. Os botões usam #c9253c e os destaques claros usam #ff99a4. Mantidas as cores personalizadas dos membros. Os estilos do app, ícones SVG, capa do portal, gerador de downloads e o código Android acompanham a mudança. A instalação local de unslop-anything serviu para a [revisão da interface](.unslop-anything/visits/2026-12-18-2247-administracao.md).
+
+Governance.jsx, governance.css e Hub.jsx organizam as configurações por seção em tela cheia, com navegação lateral no computador, busca de membros, abas de cargo e hierarquia. permissions.cjs e community.cjs validam as operações no servidor. server.cjs, links.cjs, room-extra.cjs, Visit.jsx e src.jsx propagam mudanças de acesso, capacidade, expiração e revogação. As regras individuais precedem as de cargo. O proprietário confirma o nome para transferir a propriedade. As configurações de indicadores são locais.
+
+O build Vite, room-test, deck-test, links-test, permissions-test e sky-test passaram localmente. O teste de administração com dois clientes passou após corrigir a camada do menu de canais que bloqueava toques ao sair. O executor usa porta local livre. Capturas em test-output/roles-375.png, roles-1280.png e permissions-mobile.png. O teste de ordem automatizado usa setas. O arraste por toque ainda precisa de validação física.
+
+Pendências desta seção incluem saída e exclusão de servidor, pastas, packs de emojis e figurinhas, fóruns e validação no Android. Recompilar pacotes e verificar o deploy antes de considerar a mudança publicada. Ainda falta o certificado original do APK. O WhatsApp Premium continua apenas com o aviso de indisponibilidade.

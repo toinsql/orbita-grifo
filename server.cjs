@@ -121,6 +121,7 @@ io.on("connection", (s) => {
             mode,
             scene,
             capacity,
+            limit,
             furniture,
             placedBy,
             locked,
@@ -132,6 +133,7 @@ io.on("connection", (s) => {
             mode,
             scene,
             capacity,
+            limit,
             furniture,
             placedBy,
             playlists,
@@ -209,13 +211,12 @@ io.on("connection", (s) => {
     });
   });
   function summary() {
-    io.to(key).emit(
-      "rooms",
+    hub?.sendRooms(
       space
         .filter((r) => !r.private)
         .map(
-          ({ id, name, theme, people, capacity, mode, locked, expires }) => ({
-            capacity,
+          ({ id, name, theme, people, capacity, limit, mode, locked, expires }) => ({
+            capacity,limit,
             mode,
             locked,
             expires,
@@ -286,6 +287,16 @@ io.on("connection", (s) => {
       typeof p?.identity === "string" ? p.identity : "",
       saved.get(space),
       persist,
+      () => {
+        if (!current || current.private) return;
+        if (!hub.voiceAccess(current.id)) {
+          user.mic=false;
+          user.cam=false;
+          leave();
+          s.emit("voice:removed");
+          s.emit("errorMsg","Você não tem mais acesso a essa sala.");
+        } else update();
+      }, summary,
     );
     if (!hub) {
       space = null;
@@ -311,7 +322,7 @@ io.on("connection", (s) => {
     persist,
   }));
   s.on("voice:invite", (v) => {
-    if (!current || !hub?.admin()) return;
+    if (!current || !hub?.admin() || hub.voiceRestricted(current.id)) return;
     const map = inviteMap(current);
     for (const [key, val] of map) if (val.until < Date.now()) map.delete(key);
     if (map.size >= 40) return;
@@ -334,6 +345,7 @@ io.on("connection", (s) => {
   s.on("join", (id, code) => {
     const next = space?.find((r) => r.id === id);
     if (!hub || !next || next === current) return;
+    if(!hub.voiceAccess(id))return s.emit("errorMsg","Sala indisponível.");
     if (
       next.private &&
       (!next.private.includes(user.uid) ||

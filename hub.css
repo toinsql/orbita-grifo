@@ -59,7 +59,7 @@
 }
 .rail button.current,
 .rail button:hover {
-  background: var(--tint, #8059d7);
+  background: var(--tint, var(--brand));
   border-radius: 15px;
   color: white;
 }
@@ -448,7 +448,7 @@
 .direct {
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at top, #31245a, #101015 75%);
+  background: radial-gradient(ellipse at top, #40232b, #101015 75%);
   height: 100dvh;
   overflow: auto;
   padding: 16px;
@@ -491,7 +491,7 @@
   background-color: #343145;
 }
 .direct button.primary {
-  background: #8256e6;
+  background: var(--brand);
 }
 .direct button.selected {
   background: #367960;
@@ -505,7 +505,7 @@
   cursor: pointer;
   padding: 10px 0;
   font-weight: 700;
-  color: #cbbaff;
+  color: var(--brand-text);
 }
 .server-design label,
 .server-design textarea,
@@ -534,7 +534,7 @@
   color: #d5d0ff;
 }
 .server-sample {
-  background: #413773 center/cover;
+  background: #51242e center/cover;
   display: flex;
   align-items: center;
   gap: 12px;

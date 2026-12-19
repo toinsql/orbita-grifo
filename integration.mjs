@@ -3,9 +3,9 @@ import { once } from "node:events";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 mkdirSync("test-output", { recursive: true });
-server.listen(3195, "127.0.0.1");
+server.listen(0, "127.0.0.1");
 await once(server, "listening");
-process.env.URL = "http://127.0.0.1:3195";
+process.env.URL = "http://127.0.0.1:" + server.address().port;
 if (process.platform === "win32")
   process.env.CHROMIUM ??=
     "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
@@ -13,7 +13,14 @@ try {
   const names = process.argv.slice(2);
   for (const file of names.length
     ? names
-    : ["test", "lounge-test", "mobile-test", "stage-test", "deck-ui-test"]) {
+    : [
+        "test",
+        "lounge-test",
+        "mobile-test",
+        "stage-test",
+        "deck-ui-test",
+        "governance-ui-test",
+      ]) {
     console.log("Running", file);
     const child = spawn(process.execPath, [file + ".mjs"], {
       stdio: "inherit",

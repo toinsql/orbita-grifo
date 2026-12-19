@@ -31,9 +31,9 @@
 }
 .lounge button:hover,
 .lounge button.chosen {
-  background: #493578;
+  background: #51242e;
   color: white;
-  border-color: #a482ff69;
+  border-color: #ff829069;
 }
 .lounge svg,
 .pens svg {
@@ -104,7 +104,7 @@
   z-index: 30;
 }
 .scene .screen .hero {
-  background: linear-gradient(135deg, #171423, #322455);
+  background: linear-gradient(135deg, #171423, #40232b);
 }
 .scene .screen canvas.ink {
   inset: 0;
@@ -140,11 +140,11 @@
 }
 .devices input[type="range"] {
   padding: 0;
-  accent-color: #9873ff;
+  accent-color: var(--brand-bright);
   height: 20px;
 }
 .devices button {
-  background: #473471;
+  background: #51242e;
 }
 .devices .selected {
   background: #206b53;

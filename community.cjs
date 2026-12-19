@@ -10,9 +10,9 @@ const channel = (id, name, category = "Conversas", members = null) => ({
   messages: [],
   seq: 0,
 });
-const visible = (ch, uid) => ch && (!ch.members || ch.members.includes(uid));
+const policy = require("./permissions.cjs");
 const reacts = ["❤️", "👍", "😂", "🎉", "🔥", "👀", "🥲"];
-function connect(io, s, space, profile, identity, saved, persist) {
+function connect(io, s, space, profile, identity, saved, persist, recheck, summary) {
   let g = communities.get(space);
   const uid = createHash("sha256")
     .update(
@@ -38,7 +38,10 @@ function connect(io, s, space, profile, identity, saved, persist) {
       sharedProfiles: new Set(saved?.sharedProfiles || []),
       tickets: new Map(),
       roles: [],
-      reports: [],
+      roleSettings: saved?.roleSettings || [],
+      voice:new Map(saved?.voice || []),
+      welcome: saved?.welcome || "",
+      reports: saved?.reports || [],
       storage: 0,
     };
     for (const [id, label, cat] of [
@@ -72,9 +75,14 @@ function connect(io, s, space, profile, identity, saved, persist) {
     role: g.owner === uid ? "Dono" : "Membro",
   };
   g.users.set(uid, member);
-  g.connections.set(s.id, { s, uid });
+  g.connections.set(s.id, { s, uid, recheck });
+  function refreshAccess(){
+    for (const c of g.connections.values()) c.recheck?.();
+    summary?.();
+  }
   const muted = () => member.muted;
-  const admin = () => uid === g.owner || member.role === "Moderador";
+  const admin = () => policy.admin(g,uid);
+  const visible = (t,id) => policy.rights(g,t,id).read;
   const block = (a, b) => g.blocked.get(a)?.has(b);
   const tell = (to, ...args) => {
     for (const c of g.connections.values()) if (c.uid === to) c.s.emit(...args);
@@ -97,6 +105,8 @@ function connect(io, s, space, profile, identity, saved, persist) {
       )
       .map((m) => ({
         ...m,
+        color:policy.role(g,m.role)?.color,
+        canModerate:policy.canModerate(g,to,m),
         activity: m.online && m.status !== "Invisível" ? m.activity : null,
         online: m.online && m.status !== "Invisível",
         status: m.status === "Invisível" && m.uid !== to ? "Offline" : m.status,
@@ -105,16 +115,19 @@ function connect(io, s, space, profile, identity, saved, persist) {
       }));
     const threads = [...g.threads.values()]
       .filter((t) => visible(t, to))
-      .map(({ id, name, category, members, seq }) => ({
-        id,
-        name,
-        category,
-        members,
-        seq,
+      .map(t => ({
+        id:t.id,name:t.name,category:t.category,members:t.members,seq:t.seq,
+        announcement:t.announcement,private:t.private,until:t.until,
+        restricted:!!policy.restricted(t),
+        rules: policy.admin(g,to) ? t.rules : undefined,
+        permissions:policy.rights(g,t,to),
       }));
     return {
       version: 4,
       me: to,
+      welcome:g.welcome,
+      roleSettings:g.roleSettings,
+      settingsVersion:1,
       name: g.name,
       members,
       threads,
@@ -211,6 +224,34 @@ function connect(io, s, space, profile, identity, saved, persist) {
       ["Planta", "Poltrona", "Mesa", "Som", "Luminária"][id - 1],
       -prices[id - 1],
     );
+  });
+  function expireChannels() {
+    let changed=false;
+    for(const [id,t] of g.threads) {
+      if(!policy.inactive(t)) continue;
+      for(const m of t.messages) {
+        if(m.file?.key) require("./attachments.cjs").discard(m.file.key);
+        g.storage-=m.file?.data?.length||0;
+      }
+      g.threads.delete(id);
+      changed=true;
+    }
+    if(changed){broadcast();persist();}
+  }
+  // Keep a single timer per connected server. Expired channels are also
+  // rejected at read and write time, independently of this cleanup.
+  if(!g.expiryTimer) g.expiryTimer=setInterval(expireChannels,15000).unref();
+  s.on("server:configure",(v,ack)=>{
+    if(typeof ack!=="function") return;
+    if(!permit(2))return ack({error:"Aguarde um momento antes de salvar."});
+    const result=policy.configure(g,uid,v,log,space);
+    if(result.ok){
+      if(result.voice && policy.restricted(g.voice.get(result.voice))) require("./links.cjs").restrict(s.data.group,result.voice);
+      if(result.voice || v.op==="transfer")refreshAccess();
+      if(result.id && policy.restricted(g.threads.get(result.id))) require("./links.cjs").restrict(s.data.group,result.id);
+      broadcast();persist();
+    }
+    ack(result);
   });
   s.emit("community:appearance", g.appearance);
   s.on("community:appearance", (v, ack) => {
@@ -320,7 +361,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
         if (
           uid !== g.owner ||
           !title ||
-          ["Dono", "Membro", "Moderador"].includes(title) ||
+          ["Dono", "Membro", "Moderador", ...g.roles].some(r=>r.toLowerCase()===title.toLowerCase()) ||
           g.roles.length >= 16
         )
           return;
@@ -336,17 +377,14 @@ function connect(io, s, space, profile, identity, saved, persist) {
         )
           return;
         other.role = title;
+        refreshAccess();
         log(other.name + " recebeu o cargo " + title);
         break;
       case "mute":
       case "kick":
       case "ban": {
         if (
-          !admin() ||
-          !other ||
-          other.uid === uid ||
-          other.uid === g.owner ||
-          (other.role === "Moderador" && uid !== g.owner)
+          !policy.canModerate(g,uid,other)
         )
           return;
         if (v.type === "mute") other.muted = !other.muted;
@@ -382,7 +420,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
   });
   s.on("thread:typing", (id) => {
     const t = g.threads.get(id);
-    if (visible(t, uid) && !muted() && permit())
+    if (policy.rights(g,t,uid).post && permit())
       emit(t, "thread:typing", id, uid);
   });
   const uploads = require("./attachments.cjs");
@@ -390,7 +428,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
     if (typeof reply !== "function") return;
     const t = g.threads.get(v?.id);
     if (
-      !visible(t, uid) ||
+      !policy.rights(g,t,uid).files ||
       !permit(4) ||
       (!t.members && muted()) ||
       t.members?.some((x) => block(x, uid) || block(uid, x))
@@ -399,8 +437,12 @@ function connect(io, s, space, profile, identity, saved, persist) {
     reply(uploads.begin(s, t, v) || null);
   });
   s.on("thread:write", (v = {}) => {
+    if(!v) return;
     const t = g.threads.get(v?.id);
-    if (!visible(t, uid) || !permit()) return;
+    const access=policy.rights(g,t,uid);
+    if (!access.read || !permit()) return;
+    if (!access.post && ["send","edit"].includes(v.op)) return fail("Você não pode publicar neste canal.");
+    if (v.file && !access.files) return fail("Anexos não permitidos neste canal.");
     if (t.members?.some((x) => block(x, uid) || block(uid, x)))
       return fail("Conversa indisponível.");
     if (!t.members && muted()) return fail("A moderação silenciou você.");
@@ -463,7 +505,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
       m.edited = true;
     } else if (
       v.op === "delete" &&
-      (m.uid === uid || (!t.members && admin()))
+      (m.uid === uid || (!t.members && (uid===g.owner || policy.canModerate(g,uid,g.users.get(m.uid)||{uid:m.uid,role:"Membro"}))))
     ) {
       t.messages.splice(t.messages.indexOf(m), 1);
       if (m.file?.key) uploads.discard(m.file.key);
@@ -487,6 +529,10 @@ function connect(io, s, space, profile, identity, saved, persist) {
   });
   s.on("disconnect", () => {
     g.connections.delete(s.id);
+    if (!g.connections.size) {
+      clearInterval(g.expiryTimer);
+      g.expiryTimer=null;
+    }
     member.online = [...g.connections.values()].some((c) => c.uid === uid);
     broadcast();
   });
@@ -496,6 +542,10 @@ function connect(io, s, space, profile, identity, saved, persist) {
       name: g.name,
       owner: g.owner,
       roles: g.roles,
+      roleSettings: g.roleSettings,
+      voice: [...g.voice].filter(([id])=>space.some(r=>r.id===id && !r.expires)),
+      welcome:g.welcome,
+      reports:g.reports,
       audit: g.audit,
       sharedProfiles: [...g.sharedProfiles],
       appearance: g.appearance,
@@ -503,6 +553,9 @@ function connect(io, s, space, profile, identity, saved, persist) {
         .filter(
           ([id, p]) =>
             g.sharedProfiles.has(id) ||
+            p.muted ||
+            [...g.voice.values()].some(t=>t.rules?.some(r=>r.uid===id)) ||
+            [...g.threads.values()].some(t=>t.rules?.some(r=>r.uid===id)) ||
             g.blocked.has(id) ||
             id === g.owner ||
             p.role !== "Membro" ||
@@ -513,7 +566,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
       bans: [...g.bans],
       friends: [...g.friends],
       blocked: [...g.blocked].map(([k, v]) => [k, [...v]]),
-      threads: [...g.threads].map(([k, t]) => [
+      threads: [...g.threads].filter(([,t])=>!policy.inactive(t)).map(([k, t]) => [
         k,
         {
           ...t,
@@ -571,12 +624,30 @@ function connect(io, s, space, profile, identity, saved, persist) {
       balance();
       return true;
     },
+    voiceAccess(id) {
+      return policy.rights(g,g.voice.get(id)||{},uid).read;
+    },
+    voiceRestricted(id){
+      return policy.restricted(g.voice.get(id));
+    },
+    sendRooms(rows) {
+      for(const c of g.connections.values()){
+        const list=[];
+        for(const room of rows){
+          const rules=g.voice.get(room.id);
+          if(rules && !policy.rights(g,rules,c.uid).read) continue;
+          list.push({...room,restricted:!!policy.restricted(rules),
+            access:policy.admin(g,c.uid)?rules:undefined});
+        }
+        c.s.emit("rooms",list);
+      }
+    },
     shareProfile() {
       g.sharedProfiles.add(uid);
     },
     threadFor(mid) {
       return [...g.threads.values()].find(
-        (t) => !t.members && t.messages.some((m) => m.mid === mid),
+        (t) => policy.shareable(t) && t.messages.some((m) => m.mid === mid),
       )?.id;
     },
     destination(kind, id) {
@@ -584,7 +655,7 @@ function connect(io, s, space, profile, identity, saved, persist) {
       if (kind === "user" && id === uid) return member.name;
       for (const t of g.threads.values())
         if (
-          !t.members &&
+          policy.shareable(t) &&
           ((kind === "channel" && t.id === id) ||
             (kind === "message" && t.messages.some((m) => m.mid === id)))
         )
@@ -606,6 +677,7 @@ connect.inspect = (space, saved) => {
     return {
       name: saved.name,
       appearance: saved.appearance,
+      voice:new Map(saved.voice||[]),
       threads: new Map(saved.threads),
       users: new Map(saved.users),
       bans: new Set(saved.bans),

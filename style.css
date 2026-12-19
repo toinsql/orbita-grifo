@@ -8,7 +8,10 @@
     sans-serif;
   color: #f7f5ff;
   --border: 1px solid #ffffff10;
-  --violet: #9267fa;
+  --brand: #c9253c;
+  --brand-hover: #dc2841;
+  --brand-bright: #ff5366;
+  --brand-text: #ff99a4;
 }
 button,
 input {
@@ -105,7 +108,7 @@ header {
   display: grid;
   place-items: center;
   transform: rotate(-15deg);
-  color: #ac89ff;
+  color: var(--brand-text);
 }
 .brand svg {
   width: 34px;
@@ -163,15 +166,15 @@ nav small svg,
 .selected,
 .on,
 .filtered {
-  background: #8962ed33;
-  color: #bd9cff;
+  background: #ff526833;
+  color: var(--brand-text);
 }
 .selected {
   color: #e0d3ff;
-  background: #342853;
+  background: #51242e;
 }
 .selected > svg {
-  color: #bb99ff;
+  color: var(--brand-text);
 }
 nav .person {
   margin: 0 0 5px 18px;
@@ -225,7 +228,7 @@ nav .person {
 .pic {
   position: relative;
   border-radius: 50%;
-  background: #57417f;
+  background: #682f3b;
   width: 39px;
   height: 39px;
   display: grid;
@@ -265,7 +268,7 @@ header {
 .title svg:first-child {
   width: 23px;
   height: 23px;
-  color: #b99bff;
+  color: var(--brand-text);
 }
 .title svg:last-child {
   width: 16px;
@@ -286,15 +289,15 @@ header {
 .invite,
 .primary {
   margin-left: auto;
-  background: #8659ef;
-  border: 1px solid #a47bff66;
+  background: var(--brand);
+  border: 1px solid #ff829066;
   padding: 9px 16px;
   box-shadow: inset 0 1px #ffffff14;
   flex-shrink: 0;
 }
 .invite:hover,
 .primary:hover {
-  background: #986cff;
+  background: var(--brand-hover);
 }
 .invite svg {
   width: 18px;
@@ -306,7 +309,7 @@ header {
 .chatbtn i {
   top: 4px;
   right: 4px;
-  background: #bc94ff;
+  background: var(--brand-text);
 }
 .middle {
   flex: 1;
@@ -479,8 +482,8 @@ h1 {
   height: 1.65cqw;
 }
 .me {
-  background: #8054e3;
-  border: 1px solid #c497ff66;
+  background: var(--brand);
+  border: 1px solid #ff829066;
 }
 .sit {
   position: absolute;
@@ -547,7 +550,7 @@ footer {
   margin: 0 4px;
 }
 .controls .filtered {
-  background: #382957;
+  background: #51242e;
 }
 .controls .hang {
   background: #ed5268;
@@ -557,7 +560,7 @@ footer {
   background: #ff697d;
 }
 .active {
-  background: #7651cb !important;
+  background: var(--brand) !important;
   color: white;
 }
 .connected {
@@ -589,7 +592,7 @@ footer {
   padding: 0 16px 0 21px;
 }
 .chat header > svg {
-  color: #bba3ff;
+  color: var(--brand-text);
 }
 article {
   flex: 1;
@@ -602,13 +605,13 @@ article {
   text-align: center;
 }
 .planet {
-  color: #ac87ff;
+  color: var(--brand-text);
   position: relative;
   margin: 0 auto 20px;
   width: 96px;
   display: flex;
   justify-content: space-between;
-  background: radial-gradient(#9060ff38, transparent 70%);
+  background: radial-gradient(#ff526838, transparent 70%);
 }
 .planet svg {
   width: 57px;
@@ -668,7 +671,7 @@ time {
   padding: 7px;
 }
 .compose button:last-child {
-  color: #b294ff;
+  color: var(--brand-text);
 }
 .picker {
   display: grid;
@@ -754,7 +757,7 @@ h2 {
   bottom: 25px;
   left: 50%;
   transform: translateX(-50%);
-  background: #433363;
+  background: #51242e;
   padding: 15px;
   border-radius: 12px;
   width: max-content;
@@ -769,7 +772,7 @@ h2 {
 .lobby > svg {
   width: 60px;
   height: 60px;
-  color: #ab88ff;
+  color: var(--brand-text);
 }
 .lobby button {
   width: 220px;
@@ -1016,7 +1019,7 @@ h2 {
 }
 .native input {
   width: auto;
-  accent-color: #a47cff;
+  accent-color: var(--brand-bright);
 }
 .rate {
   position: absolute;
@@ -1032,7 +1035,7 @@ h2 {
 }
 .joinLink {
   margin: 0 14px 8px;
-  color: #c9aeff;
+  color: var(--brand-text);
   background: #302442;
   flex-shrink: 0;
 }
@@ -1070,8 +1073,8 @@ h2 {
   background: #302a45;
 }
 .previews button[aria-pressed="true"] {
-  border-color: #ae8cff;
-  background: #332558;
+  border-color: var(--brand-text);
+  background: #51242e;
 }
 .previews img {
   width: 100%;

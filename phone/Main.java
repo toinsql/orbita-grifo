@@ -29,7 +29,7 @@ public class Main extends Activity implements RoomLink.Listener {
           .connectTimeout(30, TimeUnit.SECONDS)
           .build();
   final Map<String, Bitmap> images = new HashMap<>();
-  final int accent = 0xff8056eb, base = 0xff13121b, panel = 0xff282536;
+  final int accent = 0xffc9253c, base = 0xff13121b, panel = 0xff282536;
   final String home = "https://" + RoomLink.HOST + "/";
   SharedPreferences prefs;
   volatile RoomLink link;
@@ -246,7 +246,7 @@ public class Main extends Activity implements RoomLink.Listener {
     add(root, strip, -1, 42, 0, 1);
     status = txt("Conectando…", 13, 0xff74dfbe);
     add(strip, status, 0, -1, 1, 5);
-    tip = txt("Assistir juntos  ▾", 13, 0xffd8baff);
+    tip = txt("Assistir juntos  ▾", 13, 0xffff99a4);
     tip.setOnClickListener(v -> mediaMenu());
     add(strip, tip, -2, -1, 0, 5);
     deck = new Deck(this);
@@ -403,7 +403,7 @@ public class Main extends Activity implements RoomLink.Listener {
                       .append("\n\n");
                   if (m.optString("mid").equals(pendingMessage)) {
                     highlight = start;
-                    text.setSpan(new android.text.style.BackgroundColorSpan(0xff534182),
+                    text.setSpan(new android.text.style.BackgroundColorSpan(0xff752938),
                         start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                   }
                 }
@@ -544,7 +544,7 @@ public class Main extends Activity implements RoomLink.Listener {
       if (!changed && time != last) {
         cue(3);
         scene.bubble(msg.optString("id"), msg.optString("text"));
-        if (!chatOpen) messages.setBackground(bg(0xff7244cb, 15));
+        if (!chatOpen) messages.setBackground(bg(0xffc9253c, 15));
       }
       if (chatOpen && (changed || time != last)) refreshChat();
       last = time;
