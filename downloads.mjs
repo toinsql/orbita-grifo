@@ -67,3 +67,11 @@ h1{font-size:clamp(36px,5vw,64px);line-height:1.08;letter-spacing:-.045em;margin
 <footer><a href="${legacy}/anterior.html">Versões anteriores</a> · <a href="${repo}">Código e documentação</a> · <a href="${repo}/blob/main/PROGRESS.md">Testes e limitações</a></footer></main>
 <script>const ua=navigator.userAgent;const os=/Windows/i.test(ua)?'windows':/Linux x86_64/i.test(ua)&&!/Android/i.test(ua)?'linux':'web';const el=document.getElementById(os);el.classList.add('best');const label=document.createElement('b');label.textContent='Recomendado';if(os==='web')el.textContent+=' · Recomendado';else el.prepend(label)</script></html>`,
 );
+
+// The static site already has a legacy Hotel.png with a different image.
+if (process.argv.includes("--static")) {
+  writeFileSync(
+    "dist/downloads-static.html",
+    readFileSync("dist/downloads.html","utf8").replaceAll('"/hotel.png"','"/sky-hotel.png"')
+  );
+}
