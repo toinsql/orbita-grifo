@@ -659,6 +659,7 @@ io.on("connection", (s) => {
 });
 require("./attachments.cjs").routes(app);
 require("./files.cjs").routes(app);
+require("./music.cjs").routes(app);
 app.get("/downloads", (_, res) =>
   res.sendFile(require("node:path").resolve("dist/downloads.html")),
 );

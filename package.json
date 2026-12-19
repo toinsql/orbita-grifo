@@ -7,7 +7,7 @@
     "test": "node room-test.mjs && node deck-test.mjs && node links-test.mjs && node permissions-test.mjs && node presence-test.mjs && node sky-test.mjs",
     "test:integration": "node integration.mjs",
     "build": "vite build",
-    "postbuild": "node downloads.mjs",
+    "postbuild": "node downloads.mjs && node prepare-music.mjs",
     "start": "node server.cjs"
   },
   "keywords": [],

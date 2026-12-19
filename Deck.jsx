@@ -262,7 +262,7 @@ export function Deck({ deck, toast, me, admin }) {
     [hide, H] = useState(false);
   const q = d?.queue || [],
     song = q[0],
-    video = song?.kind === "video" && !song.music,
+    video = song?.kind === "video",
     youtube = song?.provider === "YouTube";
   const locked = song?.exclusive && song.owner !== me;
   const send = (op, opts = {}) =>
@@ -299,7 +299,6 @@ export function Deck({ deck, toast, me, admin }) {
         className={
           "sky-deck " +
           (open ? "expanded" : "compact") +
-          (song?.music ? " music" : "") +
           (big ? " theater" : "") +
           (hide && video && !open ? " hide-player" : "")
         }
@@ -350,13 +349,13 @@ export function Deck({ deck, toast, me, admin }) {
             <div className="deck-now">
               <b>{song.title}</b>
               <small>
-                {song.music ? "YouTube Music" : song.provider} · {song.by}
+                {song.provider} · {song.by}
               </small>
             </div>
             {listen && !video && !youtube && (
               <Track key={d.token} {...{ d, send, toast }} />
             )}
-            {listen && youtube && (
+            {listen && video && youtube && (
               <div className="deck-frame">
                 <Frame
                   key={d.token + attempt}
@@ -365,7 +364,7 @@ export function Deck({ deck, toast, me, admin }) {
                 />
               </div>
             )}
-            {listen && youtube && (
+            {listen && video && youtube && (
               <div className="provider-status">
                 {notice && <span role="status">{notice}</span>}
                 {(notice || open) && (
@@ -424,7 +423,7 @@ export function Deck({ deck, toast, me, admin }) {
               >
                 <Repeat />
               </Control>
-              {listen && youtube && (
+              {listen && video && youtube && (
                 <Control
                   label={big ? "Reduzir player" : "Ampliar player"}
                   onClick={() => {
@@ -565,7 +564,7 @@ export function Deck({ deck, toast, me, admin }) {
                     <div>
                       <b>{x.title}</b>
                       <small>
-                        {x.music ? "YouTube Music" : x.provider} · {x.by}
+                        {x.provider} · {x.by}
                       </small>
                     </div>
                     {!!i && (

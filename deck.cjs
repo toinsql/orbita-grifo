@@ -72,6 +72,7 @@ function change(d) {
   d.rates = [];
   d.stamp = Date.now();
   d.playing = !!d.token;
+  require("./music.cjs").register(d);
 }
 function attach(io, s, get) {
   uploads.attach(s, get);
@@ -91,8 +92,11 @@ function attach(io, s, get) {
     const report = (result) => s.emit("music:results", { ...result, id });
     if (/spotify\.com|spotify:|spotify\.link/i.test(v.query)) {
       ++serial;
-      choices=[];
-      return report({error:"Use o link original do YouTube Music na versão web do Orbit."});
+      choices = [];
+      return report({
+        error:
+          "O Spotify não está disponível. Busque pelo nome ou link do YouTube Music.",
+      });
     }
     if (Date.now() - lastSearch < 800)
       return report({ error: "Aguarde um instante e tente novamente." });
@@ -107,7 +111,7 @@ function attach(io, s, get) {
       if (n === serial)
         report({
           error:
-            "Não foi possível consultar esse link. Pesquise pelo nome da música e do artista.",
+            "O YouTube não disponibilizou esta busca ou faixa. Tente outro título ou envie um MP3.",
         });
     }
   });
@@ -117,7 +121,8 @@ function attach(io, s, get) {
     const { room, user, hub, channel, persist } = get();
     const respond = (result) => {
       if (typeof ack === "function") ack(result);
-      else if (result.error && v?.op==="original") s.emit("errorMsg",result.error);
+      else if (result.error && v?.op === "original")
+        s.emit("errorMsg", result.error);
     };
     if (!room || !v || hub?.muted())
       return respond({
@@ -149,27 +154,11 @@ function attach(io, s, get) {
       return true;
     };
     switch (v.op) {
-      case "original": {
-        const urls = Array.isArray(v.urls) ? v.urls : [v.url];
-        if (!urls.length || urls.length > 60)
-          return respond({ error: "Escolha de 1 a 60 músicas." });
-        const items = urls.map(parse);
-        if (items.some((item) => item?.provider !== "YouTube"))
-          return respond({
-            error:
-              "Cole o link de uma música do YouTube Music ou YouTube. A fila não aceita prévias do Spotify.",
-          });
-        for (const item of items) {
-          // Older clients also need to open a visible YouTube player.
-          item.kind = "video";
-          item.music = true;
-          item.title = "YouTube Music · " + item.source;
-          item.url = "https://music.youtube.com/watch?v=" + item.source;
-        }
-        if (!push(items)) return respond({ error: "A fila está cheia." });
-        respond({ ok: true });
-        break;
-      }
+      case "original":
+        return respond({
+          error:
+            "Para compartilhar só áudio, use o Orbit Música na web. Para exibir o YouTube, use o bot de vídeo.",
+        });
       case "file": {
         if (q.length >= 60 || !uploads.accept(s, room, v.id))
           return fail("Não foi possível anexar o MP3.");
@@ -236,7 +225,15 @@ function attach(io, s, get) {
       }
       case "load":
         if (!list) return;
-        if (!push(list.items))
+        if (
+          !push(
+            list.items.map((x) =>
+              x.provider === "YouTube"
+                ? { ...x, kind: "video", music: false }
+                : x,
+            ),
+          )
+        )
           return fail("Não há espaço na fila para a lista.");
         break;
       case "delete":
@@ -307,7 +304,11 @@ function attach(io, s, get) {
           case "rate":
           case "jump":
           case "seek": {
-            if (current.provider !== "YouTube" || !Number.isFinite(v.value))
+            if (
+              (current.provider !== "YouTube" &&
+                !(current.kind === "music" && v.op === "seek")) ||
+              !Number.isFinite(v.value)
+            )
               return;
             let at =
               d.time + (d.playing ? ((now - d.stamp) * d.rate) / 1000 : 0);
@@ -317,7 +318,10 @@ function attach(io, s, get) {
             } else if (v.op === "seek") at = v.value;
             else if (Math.abs(v.value) === 10) at += v.value;
             else return;
-            d.time = Math.max(0, Math.min(d.duration || 86400, at));
+            d.time = Math.max(
+              0,
+              Math.min(d.duration || current.duration || 86400, at),
+            );
             d.stamp = now;
             break;
           }

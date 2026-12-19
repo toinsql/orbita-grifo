@@ -46,30 +46,33 @@ try {
   await a.getByTitle("Bot de música").click();
   const box = a.locator("#music-links");
   await box.fill("https://open.spotify.com/track/1234567890123456789012");
-  const add = a.getByRole("button", { name: "Adicionar à fila", exact: true });
+  const add = a.getByRole("button", { name: "Buscar músicas", exact: true });
   await add.click();
   await a.getByRole("alert").filter({ hasText: "Spotify" }).waitFor();
-  await box.fill("https://music.youtube.com/watch?v=aqz-KE-bpKQ&si=test");
-  await add.click();
+  await a
+    .locator(".sky-deck input[type=file]")
+    .setInputFiles("public/sounds/sting.mp3");
   await box.waitFor({ state: "hidden" });
   await a.getByTitle("Próxima", { exact: true }).click();
   for (const p of [a, b]) {
     await p.locator(".bot-title").filter({ hasText: "Orbit Música" }).waitFor();
-    const frame = await p
-      .locator('iframe[title="Player da sala"]')
-      .elementHandle();
-    await (
-      await frame.contentFrame()
-    ).waitForFunction(() => window.lastPlayer?.id === "aqz-KE-bpKQ");
+    await p.waitForFunction(
+      () => document.querySelector(".track-wave audio")?.currentTime > 0,
+    );
+    assert.equal(
+      await p.locator(".sky-deck iframe,.sky-deck video").count(),
+      0,
+    );
   }
   await b.getByTitle("Pausar para todos").click();
   await a.getByTitle("Tocar para todos").click();
   await b.getByTitle("Pausar para todos").waitFor();
   await b.screenshot({ path: "test-output/music32.png" });
+  await a.getByTitle("Próxima", { exact: true }).click();
+  await a.getByText("Adicionar", { exact: true }).click();
+  await a.getByTitle("Bot de música").click();
   assert.deepEqual(issues, []);
-  console.log(
-    "UI ok: permissions, speed, jump, live, YouTube Music ID, Spotify rejection, shared playback",
-  );
+  console.log("Video and synchronized MP3 playback without video UI OK");
 } finally {
   await browser.close();
 }

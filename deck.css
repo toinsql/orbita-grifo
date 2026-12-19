@@ -394,13 +394,21 @@
   }
 }
 
-@media (max-width:700px) {
-  .sky-deck.compact.music:not(.theater) {
-    width: min(292px, calc(100vw - 16px));
-    gap: 0;
-  }
-  .compact.music:not(.theater) :is(.sky-video,.deck-actions,.deck-now small) {
-    display:none;
-  }
-  .compact.music:not(.theater) .deck-now b {font-size:13px}
+.sky-deck .track-wave input[type="range"] {
+  height: 22px;
+  cursor: pointer;
+}
+.track-wave > div span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sky-deck .deck-row small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sky-deck #music-links {
+  width: 100%;
+  min-width: 0;
 }

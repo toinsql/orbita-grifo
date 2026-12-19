@@ -263,11 +263,7 @@ function setup() {
   share.setup(win, local);
   const wc = win.webContents;
   wc.on("did-finish-load", deliver);
-  wc.setWindowOpenHandler(({url}) => {
-    if (/^https:\/\/(?:music\.youtube\.com\/(?:search|watch)\?|youtu\.be\/[\w-]{11}$)/.test(url))
-      require("electron").shell.openExternal(url).catch(()=>{});
-    return {action:"deny"};
-  });
+  wc.setWindowOpenHandler(() => ({ action: "deny" }));
   for (const event of ["will-navigate", "will-redirect"])
     wc.on(event, (e, url) => {
       if (!local(url)) e.preventDefault();

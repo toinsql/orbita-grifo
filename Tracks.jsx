@@ -8,14 +8,9 @@ export function SearchMusic({ send, done }) {
   const [q, Q] = useState(""),
     [result, R] = useState(),
     [busy, B] = useState(false);
-  const pick = useRef();
-  const links = q.trim().split(/\s+/);
-  const directLink = /^https?:/i.test(q.trim());
-  const youtube = links.every((link) =>
-    /^https:\/\/(?:(?:(?:www|m|music)\.)?youtube\.com|youtu\.be)\//i.test(link),
-  );
-  const searchUrl =
-    "https://music.youtube.com/search?q=" + encodeURIComponent(q.trim());
+  const id = useRef(),
+    pick = useRef(),
+    timerStart = useRef();
   async function upload(file) {
     if (!file) return;
     B(true);
@@ -97,67 +92,119 @@ export function SearchMusic({ send, done }) {
       B(false);
     }
   }
+  useEffect(() => {
+    let timer;
+    const receive = (r) => {
+      if (r.id === id.current) {
+        clearTimeout(timer);
+        R(r);
+        B(false);
+      }
+    };
+    const start = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        B(false);
+        R({ error: "Busca demorou demais. Tente pelo nome." });
+      }, 19000);
+    };
+    socket.on("music:results", receive);
+    timerStart.current = start;
+    return () => {
+      clearTimeout(timer);
+      socket.off("music:results", receive);
+    };
+  }, []);
   return (
     <>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (!q.trim() || busy) return;
-          if (!directLink) {
-            window.open(searchUrl, "_blank", "noopener,noreferrer");
+          if (/^https:\/\/[^\s]+\.mp3(?:[?#].*)?$/i.test(q.trim())) {
+            direct();
             return;
           }
-          if (!youtube) {
+          if (/spotify\.com|spotify:|spotify\.link/i.test(q)) {
             R({
               error:
-                "Use um link do YouTube Music ou YouTube. O Orbit não toca prévias do Spotify.",
+                "O Spotify não está disponível. Pesquise pelo título ou link do YouTube Music.",
             });
             return;
           }
           B(true);
           R(null);
-          socket
-            .timeout(8000)
-            .emit("deck", { op: "original", urls: links }, (err, r) => {
-              B(false);
-              if (err || !r?.ok)
-                return R({
-                  error:
-                    r?.error ||
-                    "O servidor não confirmou o link. Confira a conexão e a fila.",
-                });
-              Q("");
-              done();
-            });
+          id.current = crypto.randomUUID();
+          timerStart.current();
+          socket.emit("music:search", { id: id.current, query: q.trim() });
         }}
       >
-        <label htmlFor="music-links">YouTube Music</label>
-        <textarea
+        <input
           id="music-links"
+          aria-label="Buscar música"
+          type="search"
           required
-          rows={2}
-          maxLength={9000}
+          maxLength={500}
           value={q}
           onChange={(e) => {
             Q(e.target.value);
             R(null);
+            id.current = null;
+            B(false);
           }}
-          placeholder="Cole o link da faixa ou digite o nome para buscar"
+          placeholder="Música, artista ou link do YouTube Music"
         />
         <button disabled={busy || !q.trim()} className="deck-add">
-          {directLink ? <Plus /> : <Search />}
+          <Search />
           {busy
             ? "Aguarde…"
-            : directLink
-              ? "Adicionar à fila"
-              : "Buscar no YouTube Music"}
+            : /\.mp3(?:[?#]|$)/i.test(q.trim())
+              ? "Adicionar MP3"
+              : "Buscar músicas"}
         </button>
       </form>
-      <p>
-        Na música, escolha Compartilhar e copie o link. Cole aqui um link por
-        linha para ouvir na sala.
-      </p>
       {result?.error && <p role="alert">{result.error}</p>}
+      {!result?.items && (
+        <p>Busque pelo nome ou cole um link do YouTube ou YouTube Music.</p>
+      )}
+      {result?.items && (
+        <>
+          <b>{result.title}</b>
+          {!result.items.length && (
+            <p>Sem versões disponíveis. Tente outro título.</p>
+          )}
+          {result.items.map((x) => (
+            <div className="deck-row" key={x.source}>
+              {x.cover && (
+                <img
+                  alt=""
+                  width="42"
+                  height="42"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  src={x.cover}
+                />
+              )}
+              <div>
+                <b title={x.title}>{x.title}</b>
+                <small>
+                  {x.artist} · {duration(x.duration)}
+                </small>
+              </div>
+              <button
+                title={"Adicionar " + x.title}
+                onClick={() => {
+                  send("select", { source: x.source });
+                  done();
+                }}
+              >
+                <Plus />
+                Adicionar
+              </button>
+            </div>
+          ))}
+        </>
+      )}
       <input
         hidden
         type="file"
@@ -172,11 +219,6 @@ export function SearchMusic({ send, done }) {
         <FileAudio />
         Enviar MP3 · até 12 MB
       </button>
-      {/^https:.*\.mp3([?#]|$)/i.test(q) && (
-        <button onClick={direct} disabled={busy}>
-          Importar MP3 do link
-        </button>
-      )}
       <small>Envie apenas áudio autorizado. O MP3 é temporário.</small>
     </>
   );
@@ -184,14 +226,18 @@ export function SearchMusic({ send, done }) {
 export function Track({ d, send, toast }) {
   const ref = useRef(),
     [blocked, B] = useState(false),
-    [progress, P] = useState(0);
+    [progress, P] = useState(0),
+    [drag, seek] = useState(null),
+    [error, fail] = useState(false);
   const item = d.queue[0],
     src =
-      item.provider === "MP3"
-        ? origin + "/api/audio/" + item.source
-        : "https://api.audius.co/v1/tracks/" +
-          item.source +
-          "/stream?app_name=Orbit";
+      item.provider === "YouTube Music"
+        ? origin + "/api/song/" + d.token
+        : item.provider === "MP3"
+          ? origin + "/api/audio/" + item.source
+          : "https://api.audius.co/v1/tracks/" +
+            item.source +
+            "/stream?app_name=Orbit";
   function align() {
     const el = ref.current;
     if (!el) return;
@@ -219,7 +265,8 @@ export function Track({ d, send, toast }) {
         onLoadedMetadata={align}
         onTimeUpdate={(e) => P(e.target.currentTime)}
         onEnded={() => send("end")}
-        onError={() => toast("Esta faixa não carregou. Tente outra versão.")}
+        onError={() => fail(true)}
+        onPlaying={() => fail(false)}
       />
       <div>
         <span>{item.artist}</span>
@@ -227,7 +274,37 @@ export function Track({ d, send, toast }) {
           {duration(progress)} / {duration(item.duration)}
         </small>
       </div>
-      <progress max={item.duration} value={progress} />
+      <input
+        aria-label="Posição da música"
+        type="range"
+        step="1"
+        min="0"
+        max={item.duration}
+        value={drag ?? progress}
+        onChange={(e) => seek(e.target.valueAsNumber)}
+        onPointerUp={(e) => {
+          send("seek", { value: e.currentTarget.valueAsNumber });
+          seek(null);
+        }}
+        onKeyUp={(e) => {
+          send("seek", { value: e.currentTarget.valueAsNumber });
+          seek(null);
+        }}
+        onPointerCancel={() => seek(null)}
+      />
+      {error && (
+        <div role="alert">
+          Faixa indisponível.
+          <button
+            onClick={() => {
+              ref.current.load();
+              align();
+            }}
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
       {blocked && (
         <button className="deck-add" onClick={align}>
           Ativar áudio neste aparelho

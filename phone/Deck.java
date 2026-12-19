@@ -191,9 +191,18 @@ final class Deck {
           actions.add(r);
         };
     row.accept(
-        "＋  YouTube Music",
-        () -> a.ask("YouTube Music", "Cole o link compartilhado da música", "", 500,
-            v -> emit(obj("op", "original", "url", v.trim()))));
+        "＋  Buscar música",
+        () ->
+            a.ask(
+                "Buscar música",
+                "Artista, título ou link do YouTube Music",
+                "",
+                500,
+                v -> {
+                  request = UUID.randomUUID().toString();
+                  if (a.ready()) a.link.emit("music:search", obj("query", v, "id", request));
+                  a.note("Buscando versões disponíveis…");
+                }));
     row.accept(
         "＋  Vídeo do YouTube",
         () ->
@@ -307,7 +316,7 @@ final class Deck {
               + String.format(Locale.ROOT, "  ·  %d:%02d", sec / 60, sec % 60));
     }
     a.choose(
-        "Confirmar versão do Audius",
+        "Adicionar à fila",
         names,
         i -> emit(obj("op", "select", "source", rows.optJSONObject(i).optString("source"))));
   }
@@ -399,7 +408,7 @@ final class Deck {
     label.setText(
         q.length() == 0
             ? "♫  Música e vídeo"
-            : (isVideo() && !q.optJSONObject(0).optBoolean("music") ? "▶  Orbit Vídeo · " : "♫  Orbit Música · ")
+            : (isVideo() ? "▶  Orbit Vídeo · " : "♫  Orbit Música · ")
                 + q.optJSONObject(0).optString("title"));
     play.setText(d.optBoolean("playing") ? "Ⅱ" : "▶");
     play.setEnabled(q.length() > 0 && !locked());
@@ -418,7 +427,8 @@ final class Deck {
     if (q.length() == 0 || isVideo() || audio != null) return;
     String id = q.optJSONObject(0).optString("source");
     boolean file = "MP3".equals(q.optJSONObject(0).optString("provider"));
-    if (!id.matches(file ? "[a-f0-9-]{36}" : "[a-zA-Z0-9]{3,18}")) return;
+    boolean song = "YouTube Music".equals(q.optJSONObject(0).optString("provider"));
+    if (!id.matches(song ? "[a-zA-Z0-9_-]{11}" : file ? "[a-f0-9-]{36}" : "[a-zA-Z0-9]{3,18}")) return;
     final String key = token;
     try {
       MediaPlayer p = audio = new MediaPlayer();
@@ -428,7 +438,7 @@ final class Deck {
               .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
               .build());
       p.setDataSource(
-          file
+          song ? a.home+"api/song/"+key : file
               ? a.home + "api/audio/" + id
               : "https://api.audius.co/v1/tracks/" + id + "/stream?app_name=Orbit");
       float volume = a.prefs.getInt("skyMusic", 60) / 100f;

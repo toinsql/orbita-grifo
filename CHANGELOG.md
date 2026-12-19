@@ -1,6 +1,6 @@
 # Orbit · Música e chamadas na web
 
-- O bot usa o link original do YouTube Music e recusa links do Spotify. A busca por nome abre o YouTube Music. Cada aparelho usa o player oficial e pode precisar de um toque para iniciar.
+- O Orbit Música busca por nome ou link do YouTube Music ou YouTube e entrega somente áudio disponível. Vídeos permanecem no Orbit Vídeo.
 - O chat de chamadas recebe imagens e vídeos temporários, com prévia antes do envio. O vídeo fica no corpo da mensagem.
 - O navegador solicita áudio de 48 kHz para voz e compartilhamento, quando disponível. As opções de eco e ganho atuam no microfone ligado.
 
