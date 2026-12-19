@@ -1,0 +1,31 @@
+import {readFileSync,writeFileSync,copyFileSync} from 'node:fs';
+if(process.env.VITE_CLIENT==='desktop')process.exit(0);
+const {assets,tag_name}=JSON.parse(readFileSync('release.json','utf8'));
+const repo='https://github.com/toinsql/orbita-grifo';
+const legacy='https://orbita-downloads.onrender.com';
+const web='https://orbita-grifo.onrender.com';
+const platforms=[
+ ['windows','Windows','Concord-Sky-Setup.exe','Windows 10 ou 11 · x64','Execute o instalador para usar chamadas, Hotel e cinema.'],
+ ['lite','Windows Lite','Concord-Sky-Lite-Setup.exe','Windows x64 · Rust','Execute o instalador para usar voz, chat e tela via servidor, sem bots.'],
+ ['linux','Linux','Concord-Sky-Linux.tar.gz','Linux x64 · ambiente gráfico','Extraia a pasta e execute ./Orbita. Para abrir links, execute ./protocol.sh install.']
+];
+const asset=name=>{const file=assets.find(f=>f.name===name);if(!file || file.browser_download_url!==repo+'/releases/download/'+tag_name+'/'+name || !/^sha256:[a-f0-9]{64}$/.test(file.digest))throw Error(name);return file};
+for(const name of ['home-1366','hotel'])copyFileSync('docs/screens/'+name+'.png','dist/'+name+'.png');
+writeFileSync('dist/downloads.html',`<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baixar Concord Sky 4.0</title>
+<link rel="icon" href="/planet.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#242043,transparent 55%),#101018;color:#faf8ff;font:16px/1.55 system-ui,sans-serif}main{max-width:1140px;padding:32px 5vw;margin:auto}
+nav,header,.actions,section{display:flex;align-items:center;gap:18px;flex-wrap:wrap}nav img{width:40px}nav a{margin-left:auto}a{color:#c4baff;text-underline-offset:4px}header{margin:48px 0;gap:32px}header div,header>a{flex:1 1 300px}header img,section img{width:100%;border-radius:16px;border:1px solid #ffffff20;display:block}header img{box-shadow:0 22px 65px #05051080}
+h1{font-size:clamp(36px,5vw,64px);line-height:1.08;letter-spacing:-.045em;margin:14px 0}p,small{color:#c2c1d3}small{font-size:14px}b{color:#cbbcff}section{align-items:stretch}article,section>a{flex:1 1 245px;min-width:0}article{display:flex;flex-direction:column;border:1px solid #38354b;background:#1c1c2a;padding:20px;border-radius:20px}article.best{order:-1;border-color:#9381f5;background:#282443}h3{margin:0;font-size:22px}article p{flex:1}article a,.actions a:first-child{background:#7760ee;color:white;padding:12px 15px;font-weight:650;text-decoration:none;border-radius:12px;text-align:center}article a:hover,.actions a:first-child:hover{background:#6950d8}article details{margin-top:14px}summary{cursor:pointer;color:#cec4ff}code{overflow-wrap:anywhere}footer{margin:34px 0}h2{margin-top:36px}a:focus-visible,summary:focus-visible{outline:3px solid #aff} @media(max-width:540px){header{margin:26px 0}nav{gap:9px}.actions{gap:14px}}
+</style>
+<main><nav><img src="/planet.svg" alt=""><strong>Concord Sky</strong><a href="${repo}/releases/tag/${tag_name}">Novidades</a></nav>
+<header><div><b>VERSÃO 4.0 · PRÉVIA 1</b><h1>Concord Sky</h1><p>Convide por QR Code, converse por voz e visite o Hotel sem sair da chamada.</p>
+<div class="actions"><a id="web" href="${web}/">Usar na web</a><a href="concordsky://open">Abrir aplicativo instalado</a></div></div>
+<a href="/home-1366.png"><img alt="Início do Concord Sky" src="/home-1366.png"></a></header>
+<h2>Escolha sua versão</h2><section>${platforms.map(([id,name,file,req,how])=>{const f=asset(file);return `<article id="${id}"><h3>${name}</h3><small>${req}</small><p>${how}</p><a href="${f.browser_download_url}">Baixar · ${(f.size/1048576).toFixed(1).replace('.',',')} MiB</a><details><summary>SHA-256</summary><code>${f.digest.slice(7)}</code></details></article>`}).join('')}</section>
+<p>Android 10 ou superior · O APK 4.0 ainda aguarda assinatura. <a href="${legacy}/Concord-Sky.apk">Baixar Android 3.2</a> ou use a versão web.</p>
+<details><summary>Como verificar a integridade</summary><p>Compare o resultado de <code>Get-FileHash nome-do-arquivo</code> no PowerShell ou <code>sha256sum nome-do-arquivo</code> no Linux com a <a href="${asset('SHA256SUMS.txt').browser_download_url}">lista SHA-256</a>. Os instaladores Windows não têm assinatura digital.</p></details>
+<h2>Conheça os ambientes</h2><section><a href="/preview.png"><img loading="lazy" src="/preview.png" alt="Cinema"></a><a href="/hotel.png"><img loading="lazy" src="/hotel.png" alt="Hotel"></a></section>
+<footer><a href="${legacy}/anterior.html">Versões anteriores</a> · <a href="${repo}">Código e documentação</a> · <a href="${repo}/blob/main/PROGRESS.md">Testes e limitações</a></footer></main>
+<script>const ua=navigator.userAgent;const os=/Windows/i.test(ua)?'windows':/Linux x86_64/i.test(ua)&&!/Android/i.test(ua)?'linux':'web';const el=document.getElementById(os);el.classList.add('best');const label=document.createElement('b');label.textContent='Recomendado';if(os==='web')el.textContent+=' · Recomendado';else el.prepend(label)</script></html>`);

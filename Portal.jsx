@@ -332,9 +332,7 @@ export function Portal({ children }) {
   };
   return (
     <>
-      {location.pathname === "/downloads" ? (
-        <Downloads />
-      ) : (query.has("grupo") && (!legacy || !path)) || query.has("direta") ? (
+      {(query.has("grupo") && (!legacy || !path)) || query.has("direta") ? (
         children
       ) : (
         <Home preview={P} />
@@ -692,66 +690,6 @@ function Home({ preview }) {
           </form>
         </div>
       )}
-    </div>
-  );
-}
-function Downloads() {
-  const [files, F] = useState([]);
-  useEffect(() => {
-    fetch(
-      "https://api.github.com/repos/toinsql/orbita-grifo/releases?per_page=10",
-    )
-      .then((r) => r.json())
-      .then((d) => F(d.find((r) => !r.draft && r.assets.length)?.assets || []))
-      .catch(() => {});
-  }, []);
-  const match = /Android/i.test(navigator.userAgent)
-    ? /apk$/i
-    : /Windows/i.test(navigator.userAgent)
-      ? /Sky-Setup.exe$/i
-      : /tar.gz$/i;
-  return (
-    <div className="sky-scroll">
-      <div className="sky-width">
-        {logo}
-        <h1>Concord Sky 4.0</h1>
-        <p>
-          Convites por QR Code, navegação inicial e novas opções para conversar
-          com sua turma.
-        </p>
-        <a className="sky-cta" href="/">
-          Usar a versão web
-        </a>
-        <h2>Aplicativos</h2>
-        {!files.length && <p>Nenhum pacote disponível neste momento.</p>}
-        {files
-          .sort(
-            (a, b) => Number(match.test(b.name)) - Number(match.test(a.name)),
-          )
-          .map((f) => (
-            <div key={f.id} className="sky-card">
-              <a href={f.browser_download_url}>
-                {match.test(f.name) ? "Recomendado · " : ""}
-                {f.name} · {(f.size / 1048576).toFixed(1)} MB
-              </a>
-              <small>{f.digest}</small>
-            </div>
-          ))}
-        <img
-          src="/preview.png"
-          style={{ width: "100%", borderRadius: 12, marginTop: 18 }}
-          alt="Cinema do Concord Sky no computador"
-        />
-        <p>
-          Windows x64 · Execute o instalador ou extraia a pasta completa. No
-          Linux x64, extraia o arquivo e execute Orbita. No Android 10 ou
-          superior, abra o APK e confirme a instalação pelo sistema.
-        </p>
-        <p>
-          Antes de instalar, compare o SHA-256 do arquivo com o valor listado
-          acima.
-        </p>
-      </div>
     </div>
   );
 }

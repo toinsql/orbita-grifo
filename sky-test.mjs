@@ -139,6 +139,15 @@ try {
     });
     const folder = process.env.CAPTURES || "test-output";
     mkdirSync(folder, { recursive: true });
+    await page.goto(root+"/downloads");
+    await page.getByRole("heading",{name:"Escolha sua versão"}).waitFor();
+    assert.equal(await page.locator("article a").count(),3);
+    assert.equal(await page.locator("article code").count(),3);
+    for(const width of [320,1366]){
+      await page.setViewportSize({width,height:768});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await page.screenshot({path:folder+"/downloads.png",fullPage:true});
     await page.goto(root);
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).first().click();
