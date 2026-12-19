@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM||"/usr/bin/chromium",
+  executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
   args: [
     "--no-sandbox",
     "--use-fake-device-for-media-stream",
@@ -36,10 +36,16 @@ try {
       if (m.type() === "error") console.log(m.text());
     });
   }
-  await a.goto((process.env.URL || "http://localhost:3000")+"/?grupo="+crypto.randomUUID());await a.locator(".lobby").getByText("Cine Club").click();
+  await a.goto(
+    (process.env.URL || "http://localhost:3000") +
+      "/?grupo=" +
+      crypto.randomUUID(),
+  );
+  await a.locator(".lobby").getByText("Cine Club").click();
   await a.waitForSelector(".me");
   await a.waitForTimeout(400);
-  await b.goto(a.url());await b.locator(".lobby").getByText("Cine Club").click();
+  await b.goto(a.url());
+  await b.locator(".lobby").getByText("Cine Club").click();
   await b.waitForSelector(".me");
   await b.waitForTimeout(300);
   await b.locator(".chair").last().click();
@@ -67,6 +73,49 @@ try {
     () => document.querySelector(".screen video")?.videoWidth > 0,
   );
   console.log("screen ok");
+  await b.getByTitle("Chat da sala").click();
+  const input = a.locator(".chat input[type=file]");
+  await input.setInputFiles({
+    name: "foto.png",
+    mimeType: "image/png",
+    buffer: await a.screenshot(),
+  });
+  await a.locator(".call-clip img").waitFor();
+  await a.locator(".compose input").press("Enter");
+  await b.waitForFunction(
+    () => document.querySelector(".chat .sky-file img")?.naturalWidth > 0,
+  );
+  const clip = await a.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const stream = canvas.captureStream(20),
+      recorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+    const result = new Promise(
+      (resolve) =>
+        (recorder.ondataavailable = async (e) =>
+          resolve(Array.from(new Uint8Array(await e.data.arrayBuffer())))),
+    );
+    recorder.start();
+    for (let i = 0; i < 10; i++) {
+      ctx.fillRect(i * 10, 0, 10, 50);
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    recorder.stop();
+    return result;
+  });
+  await input.setInputFiles({
+    name: "video.webm",
+    mimeType: "video/webm",
+    buffer: Buffer.from(clip),
+  });
+  await a.locator(".call-clip video").waitFor();
+  await a.locator(".compose input").press("Enter");
+  await b.locator(".chat .sky-file video").evaluate((el) => el.play());
+  await b.waitForFunction(
+    () => document.querySelector(".chat .sky-file video")?.currentTime > 0,
+  );
+  await b.getByTitle("Fechar chat").click();
+  console.log("call chat image and video ok");
   await a.getByTitle("Sair da chamada").click();
   await b.waitForSelector(".hero");
   console.log("leave ok");

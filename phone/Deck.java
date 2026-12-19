@@ -191,18 +191,9 @@ final class Deck {
           actions.add(r);
         };
     row.accept(
-        "＋  Buscar música",
-        () ->
-            a.ask(
-                "Buscar no Audius",
-                "Artista, título ou link de música",
-                "",
-                500,
-                v -> {
-                  request = UUID.randomUUID().toString();
-                  if (a.ready()) a.link.emit("music:search", obj("query", v, "id", request));
-                  a.note("Buscando versões disponíveis…");
-                }));
+        "＋  YouTube Music",
+        () -> a.ask("YouTube Music", "Cole o link compartilhado da música", "", 500,
+            v -> emit(obj("op", "original", "url", v.trim()))));
     row.accept(
         "＋  Vídeo do YouTube",
         () ->
@@ -408,7 +399,7 @@ final class Deck {
     label.setText(
         q.length() == 0
             ? "♫  Música e vídeo"
-            : (isVideo() ? "▶  Orbit Vídeo · " : "♫  Orbit Música · ")
+            : (isVideo() && !q.optJSONObject(0).optBoolean("music") ? "▶  Orbit Vídeo · " : "♫  Orbit Música · ")
                 + q.optJSONObject(0).optString("title"));
     play.setText(d.optBoolean("playing") ? "Ⅱ" : "▶");
     play.setEnabled(q.length() > 0 && !locked());

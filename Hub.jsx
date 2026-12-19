@@ -1,3 +1,4 @@
+import { PeerProfile, StatusLine, WingNote } from "./Profile";
 import { effect } from "./effects";
 import {
   ChannelButton,
@@ -292,8 +293,11 @@ function Person({ p, h }) {
       <Badge p={p} />
       <b style={{ color: p.color }}>
         {p.name}
+        <StatusLine p={p} />
         {p.activity && (
-          <small style={{ display: "block" }}>♫ {p.activity}</small>
+          <small className="roster-song">
+            <WingNote /> {p.activity}
+          </small>
         )}
       </b>
       {p.role === "Dono" && <Shield />}
@@ -609,7 +613,7 @@ export function Sidebar({
                             >
                               <Headphones />
                               <b>
-                                {deck.d.queue[0].kind === "video"
+                                {deck.d.queue[0].kind === "video" && !deck.d.queue[0].music
                                   ? "Orbit Vídeo"
                                   : "Orbit Música"}
                               </b>
@@ -662,6 +666,7 @@ export function Sidebar({
                 <small>
                   {online ? me?.status || "Online" : "Reconectando"}
                 </small>
+                {me && <StatusLine p={me} />}
               </b>
             </button>
             {room && (
@@ -1054,102 +1059,115 @@ function Manage({ h, room, rooms, open, join }) {
           )}
           {peer && pane === "person" && (
             <>
-              <div
-                className="profile-card"
-                style={{ background: peer.banner || "#6149a1" }}
-              >
-                <Badge p={peer} />
-                <strong>{peer.name}</strong> · {peer.role}
-              </div>
-              <p>
-                {peer.bio || "Sem biografia"} ·{" "}
-                {peer.online ? peer.status : "Offline"}
-              </p>
+              <PeerProfile
+                key={peer.uid}
+                peer={peer}
+                hub={h}
+                room={room}
+                join={join}
+              />
               {peer.uid !== me?.uid && (
                 <>
-                  {peer.online && !peer.blocked && (
-                    <button
-                      onClick={() =>
-                        window.dispatchEvent(
-                          new CustomEvent("sky-call", {
-                            detail: { to: peer.uid },
-                          }),
-                        )
-                      }
-                    >
-                      <Headphones />
-                      Ligar
-                    </button>
-                  )}
-                  <button onClick={() => h.dm(peer)}>
-                    <MessageCircle />
-                    Mensagem direta
-                  </button>
-                  <button onClick={() => run("friend", { to: peer.uid })}>
-                    {peer.friend === "ok"
-                      ? "Desfazer amizade"
-                      : peer.friend === me.uid
-                        ? "Cancelar solicitação"
-                        : peer.friend
-                          ? "Aceitar amizade"
-                          : "Adicionar amigo"}
-                  </button>
-                  <button onClick={() => run("block", { to: peer.uid })}>
-                    {peer.blocked ? "Desbloquear" : "Bloquear"}
-                  </button>
-                  <input
-                    aria-label="Motivo da denúncia"
-                    placeholder="Motivo da denúncia"
-                    maxLength={32}
-                    value={name}
-                    onChange={(e) => N(e.target.value)}
-                  />
-                  <button
-                    disabled={!name.trim()}
-                    onClick={() => run("report", { to: peer.uid, name })}
-                  >
-                    Denunciar à moderação
-                  </button>
-                  {me.role === "Dono" && (
-                    <select
-                      aria-label="Cargo"
-                      value={peer.role}
-                      onChange={(e) =>
-                        run("assign", { to: peer.uid, name: e.target.value })
-                      }
-                    >
-                      {["Membro", "Moderador", ...data.roles].map((r) => (
-                        <option key={r}>{r}</option>
-                      ))}
-                    </select>
-                  )}
-                  {(data.settingsVersion
-                    ? peer.canModerate
-                    : admin && peer.role !== "Dono") && (
-                    <>
-                      {["mute", "kick", "ban"].map((type, i) => (
+                  {!peer.blocked && (
+                    <div className="peer-actions">
+                      {peer.online && (
                         <button
-                          key={type}
-                          onClick={async () => {
-                            if (
-                              i === 0 ||
-                              (await ask("Remover " + peer.name + "?"))
+                          onClick={() =>
+                            window.dispatchEvent(
+                              new CustomEvent("sky-call", {
+                                detail: { to: peer.uid },
+                              }),
                             )
-                              run(type, { to: peer.uid });
-                          }}
-                        >
-                          {
-                            [
-                              peer.muted
-                                ? "Reativar chat"
-                                : "Silenciar no chat",
-                              "Expulsar",
-                              "Suspender neste dispositivo",
-                            ][i]
                           }
+                        >
+                          <Headphones />
+                          Ligar
                         </button>
-                      ))}
-                    </>
+                      )}
+                      <button onClick={() => h.dm(peer)}>
+                        <MessageCircle />
+                        Mensagem direta
+                      </button>
+                      <button onClick={() => run("friend", { to: peer.uid })}>
+                        {peer.friend === "ok"
+                          ? "Desfazer amizade"
+                          : peer.friend === me.uid
+                            ? "Cancelar solicitação"
+                            : peer.friend
+                              ? "Aceitar amizade"
+                              : "Adicionar amigo"}
+                      </button>
+                    </div>
+                  )}
+                  <details className="peer-extra" open={peer.blocked}>
+                    <summary>Privacidade e denúncia</summary>
+                    <button onClick={() => run("block", { to: peer.uid })}>
+                      {peer.blocked ? "Desbloquear" : "Bloquear"}
+                    </button>
+                    <input
+                      aria-label="Motivo da denúncia"
+                      placeholder="Motivo da denúncia"
+                      maxLength={32}
+                      value={name}
+                      onChange={(e) => N(e.target.value)}
+                    />
+                    <button
+                      disabled={!name.trim()}
+                      onClick={() => run("report", { to: peer.uid, name })}
+                    >
+                      Denunciar à moderação
+                    </button>
+                  </details>
+                  {(me.role === "Dono" ||
+                    peer.canModerate ||
+                    (!data.settingsVersion && admin)) && (
+                    <details className="peer-extra">
+                      <summary>Cargo e moderação</summary>
+                      {me.role === "Dono" && (
+                        <select
+                          aria-label="Cargo"
+                          value={peer.role}
+                          onChange={(e) =>
+                            run("assign", {
+                              to: peer.uid,
+                              name: e.target.value,
+                            })
+                          }
+                        >
+                          {["Membro", "Moderador", ...data.roles].map((r) => (
+                            <option key={r}>{r}</option>
+                          ))}
+                        </select>
+                      )}
+                      {(data.settingsVersion
+                        ? peer.canModerate
+                        : admin && peer.role !== "Dono") && (
+                        <>
+                          {["mute", "kick", "ban"].map((type, i) => (
+                            <button
+                              key={type}
+                              onClick={async () => {
+                                if (
+                                  i === 0 ||
+                                  (await ask("Remover " + peer.name + "?"))
+                                )
+                                  run(type, { to: peer.uid });
+                              }}
+                            >
+                              {
+                                [
+                                  peer.muted
+                                    ? "Reativar chat"
+                                    : "Silenciar no chat",
+                                  "Expulsar",
+                                  "Suspender neste dispositivo",
+                                ][i]
+                              }
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </details>
                   )}
                 </>
               )}
@@ -1901,7 +1919,7 @@ function Thread({ h, share }) {
   );
 }
 
-function Attachment({ file, reuse }) {
+export function Attachment({ file, reuse }) {
   const [copying, setCopying] = useState(false),
     [err, fail] = useState("");
   const url = origin + "/api/attachment/" + file.key,
@@ -1961,7 +1979,7 @@ function Attachment({ file, reuse }) {
       ) : file.type.startsWith("audio/") ? (
         <audio controls preload="none" src={url} />
       ) : file.type.startsWith("video/") ? (
-        <video controls preload="metadata" src={url} />
+        <video playsInline controls preload="metadata" src={url} />
       ) : null}
       <a href={url + "?download"} download={file.name}>
         {file.name} · {(file.size / 1048576).toFixed(2)} MB

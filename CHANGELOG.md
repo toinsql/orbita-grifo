@@ -1,3 +1,16 @@
+# Orbit · Música e chamadas na web
+
+- O bot usa o link original do YouTube Music e recusa links do Spotify. A busca por nome abre o YouTube Music. Cada aparelho usa o player oficial e pode precisar de um toque para iniciar.
+- O chat de chamadas recebe imagens e vídeos temporários, com prévia antes do envio. O vídeo fica no corpo da mensagem.
+- O navegador solicita áudio de 48 kHz para voz e compartilhamento, quando disponível. As opções de eco e ganho atuam no microfone ligado.
+
+# Orbit · Perfil na web
+
+- Novo cartão de perfil com pronomes, personagem do Hotel, cargo, amigos em comum e prévias para amigos e demais membros.
+- Status personalizado com emoji e prazo. A mensagem e a atividade musical possuem controles separados de privacidade.
+- O título da música fica fora dos registros persistentes de perfil. Arquivos MP3 aparecem como Faixa local no cartão de atividade. Ouvir junto abre a sala da música em reprodução.
+- Esta revisão da web é posterior aos instaladores da prévia 3.
+
 # Orbit 4.0.2 · Prévia 3
 
 - Nova identidade em azul-claro no aplicativo, no ícone e nos downloads. Identificadores e protocolo de convites preservados para compatibilidade.

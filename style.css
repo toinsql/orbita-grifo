@@ -1105,3 +1105,44 @@ h2 {
   opacity: 0.4;
   cursor: default;
 }
+
+.sky-file video {
+  position: static;
+  height: auto;
+  width: 100%;
+}
+.call-clip video {
+  position: static;
+}
+.call-clip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 16px 0;
+  padding: 8px;
+  background: #232735;
+  border-radius: 12px;
+  color: var(--brand-bright);
+  font-size: 13px;
+}
+.call-clip :is(img, video) {
+  width: 52px;
+  height: 52px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.call-clip span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chat .sky-file > video,
+.chat .sky-file > button > img {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+.chat input[hidden] {
+  display: none;
+}

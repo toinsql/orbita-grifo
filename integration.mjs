@@ -17,6 +17,7 @@ try {
         "test",
         "lounge-test",
         "navigation-test",
+        "profile-ui-test",
         "soundboard-ui-test",
         "mobile-test",
         "stage-test",

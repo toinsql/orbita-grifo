@@ -5,8 +5,14 @@ import { Portal, Invite, ask } from "./Portal";
 import { Deck, useDeck } from "./Deck";
 import { effect } from "./effects";
 import { Start } from "./Direct";
+import {
+  ProfileEditor,
+  initialDetails,
+  detailsForSave,
+  defaultAudience,
+} from "./Profile";
 import { ResizePanel } from "./Navigation";
-import { useHub, Sidebar, HubView } from "./Hub";
+import { useHub, Sidebar, HubView, Attachment } from "./Hub";
 import { startDesktopAudio } from "./Mixer";
 import { Human, Wardrobe } from "./Human";
 import { layout } from "./seats";
@@ -25,6 +31,7 @@ import {
   ChevronDown,
   Signal,
   Smile,
+  Paperclip,
   SendHorizontal,
   X,
   Mic,
@@ -283,6 +290,10 @@ function App() {
     [noise, F] = useState(localStorage.noise !== "false"),
     [quiet, Q] = useState(false),
     [draft, T] = useState(""),
+    fileInput = useRef(),
+    transfer = useRef(),
+    [clip, setClip] = useState(null),
+    [progress, setProgress] = useState(null),
     [picker, E] = useState(false),
     [full, G] = useState(false),
     [now, A] = useState(Date.now()),
@@ -291,13 +302,32 @@ function App() {
     [unread, U] = useState(false);
   const deck = useDeck(room);
   const song =
-    deck.d?.playing && deck.d.queue[0]?.kind === "music"
-      ? deck.d.queue[0].title
+    deck.d?.playing &&
+    (deck.d.queue[0]?.kind === "music" || deck.d.queue[0]?.music) &&
+    !room?.private &&
+    !room?.locked &&
+    !rooms.find((r) => r.id === room?.id)?.restricted
+      ? deck.d.queue[0].provider === "MP3"
+        ? "Faixa local"
+        : deck.d.queue[0].title
       : "";
   useEffect(() => {
-    if (socket.connected)
-      socket.emit("activity", localStorage.showSong === "true" ? song : "");
-  }, [song, online, dialog]);
+    const scope = profile.songAudience ?? defaultAudience();
+    const allowed =
+      scope === "server" || (scope === "friends" && h.data.presenceVersion);
+    if (socket.connected && online && h.data.me)
+      socket.emit(
+        "activity",
+        allowed && profile.status !== "Invisível" ? song : "",
+      );
+  }, [
+    song,
+    online,
+    profile.status,
+    profile.songAudience,
+    h.data.me,
+    h.data.presenceVersion,
+  ]);
   useEffect(() => {
     if (!online || (profile.status && profile.status !== "Online")) return;
     let last = Date.now(),
@@ -328,7 +358,7 @@ function App() {
     soundState.current = room;
     if (!room) return;
     if (prev?.id !== room.id) effect("enter");
-    else if(Object.keys(prev.people).length < people.length)effect("join");
+    else if (Object.keys(prev.people).length < people.length) effect("join");
     else if (Object.keys(prev.people).length > people.length) effect("part");
     else if (!room.media && prev.media) effect("stopShare");
     else if (room.media && !prev.media) effect("share");
@@ -627,10 +657,18 @@ function App() {
                 desktop
                   ? constraints(quality)
                   : {
-                      video: true,
-                      audio:
-                        !/Android|iPhone|iPad/i.test(navigator.userAgent) &&
-                        navigator.maxTouchPoints < 2,
+                      video: {
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 },
+                        frameRate: { ideal: 30 },
+                      },
+                      audio: {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false,
+                        channelCount: 2,
+                        sampleRate: 48000,
+                      },
                     },
               )
           : await navigator.mediaDevices.getUserMedia(
@@ -646,6 +684,8 @@ function App() {
                     audio: {
                       deviceId: localStorage.audioinput || undefined,
                       noiseSuppression: noise,
+                      channelCount: 1,
+                      sampleRate: 48000,
                       echoCancellation: localStorage.echo !== "false",
                       autoGainControl: localStorage.gain !== "false",
                     },
@@ -716,7 +756,80 @@ function App() {
     D(d);
   };
   const RoomIcon = icons[room?.theme] || Clapperboard;
-  const send = (e) => {
+  useEffect(
+    () => () => {
+      transfer.current?.abort();
+      setClip(null);
+    },
+    [room?.id],
+  );
+  useEffect(() => {
+    if (clip) return () => URL.revokeObjectURL(clip.preview);
+  }, [clip]);
+  function chooseClip(f) {
+    if (!f || transfer.current) return;
+    if (
+      !/^(image\/(jpeg|png|gif|webp)|video\/(webm|mp4))$/.test(f.type) ||
+      !f.size ||
+      f.size > (f.type.startsWith("image") ? 25 : 100) * 1048576
+    )
+      return toast(
+        "Use JPG, PNG, GIF ou WebP até 25 MB ou MP4 e WebM até 100 MB.",
+      );
+    setClip({ file: f, preview: URL.createObjectURL(f) });
+  }
+  const send = async (e) => {
+    if (clip) {
+      e.preventDefault();
+      if (transfer.current) return;
+      const controller = (transfer.current = new AbortController());
+      const { signal } = controller,
+        f = clip.file;
+      let url;
+      setProgress(0);
+      try {
+        const key = await socket
+          .timeout(8000)
+          .emitWithAck("room:ticket", {
+            room: room.id,
+            name: f.name,
+            type: f.type,
+            size: f.size,
+          });
+        if (!key) throw Error();
+        url = origin + "/api/attachment/" + key;
+        for (let offset = 0; offset < f.size; offset += 1048576) {
+          const body = f.slice(offset, offset + 1048576);
+          const response = await fetch(url + "/" + offset, {
+            method: "PUT",
+            body,
+            signal,
+          });
+          if (!response.ok) throw Error();
+          setProgress(Math.round((100 * (offset + body.size)) / f.size));
+        }
+        if (
+          signal.aborted ||
+          !(await socket
+            .timeout(8000)
+            .emitWithAck("message", { key, text: draft }))
+        )
+          throw Error();
+        if (!signal.aborted) {
+          setClip(null);
+          T("");
+          E(false);
+        }
+      } catch {
+        if (url) fetch(url, { method: "DELETE" }).catch(() => {});
+        if (!signal.aborted)
+          toast("Falha ao enviar. Confira a conexão e tente novamente.");
+      } finally {
+        transfer.current = null;
+        setProgress(null);
+      }
+      return;
+    }
     e.preventDefault();
     if (draft.trim()) {
       socket.emit("message", draft);
@@ -767,7 +880,8 @@ function App() {
         />
       )}
       <Sidebar
-        visit={visit} visitRoom={visitRoom}
+        visit={visit}
+        visitRoom={visitRoom}
         deck={deck}
         {...{
           h,
@@ -1094,8 +1208,21 @@ function App() {
         )}
       </main>
       {!visit && !h.view && chat && room && (
-        <section className="chat">
-          <ResizePanel panel="chat" label="Largura do chat"/>
+        <section
+          className="chat"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            chooseClip(e.dataTransfer.files[0]);
+          }}
+          onPaste={(e) => {
+            if (e.clipboardData.files.length) {
+              e.preventDefault();
+              chooseClip(e.clipboardData.files[0]);
+            }
+          }}
+        >
+          <ResizePanel panel="chat" label="Largura do chat" />
           <header>
             <MessageSquare />
             Chat da sala
@@ -1131,7 +1258,8 @@ function App() {
                         minute: "2-digit",
                       })}
                     </time>
-                    <p>{m.text}</p>
+                    {m.text && <p>{m.text}</p>}
+                    {m.file && <Attachment file={m.file} />}
                   </div>
                 </div>
               ))
@@ -1152,8 +1280,49 @@ function App() {
               ))}
             </div>
           )}
+          <input
+            hidden
+            type="file"
+            ref={fileInput}
+            accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm"
+            onChange={(e) => {
+              chooseClip(e.target.files[0]);
+              e.target.value = "";
+            }}
+          />
+          {clip && (
+            <div className="call-clip">
+              {clip.file.type.startsWith("video") ? (
+                <video muted playsInline src={clip.preview} />
+              ) : (
+                <img alt="" src={clip.preview} />
+              )}
+              <span role="status">
+                {progress === null
+                  ? clip.file.name
+                  : "Enviando " + progress + "%"}
+              </span>
+              <Btn
+                label="Remover anexo"
+                onClick={() => {
+                  transfer.current?.abort();
+                  setClip(null);
+                }}
+              >
+                <X />
+              </Btn>
+            </div>
+          )}
           <form className="compose" onSubmit={send}>
+            <Btn
+              type="button"
+              label="Anexar imagem ou vídeo"
+              onClick={() => fileInput.current.click()}
+            >
+              <Paperclip />
+            </Btn>
             <input
+              disabled={progress !== null}
               placeholder="Enviar mensagem..."
               maxLength={400}
               value={draft}
@@ -1180,6 +1349,7 @@ function App() {
             filter,
             toast,
             creating,
+            song,
             h,
           }}
           start={(index, native) => {
@@ -1189,6 +1359,7 @@ function App() {
           close={() => D("")}
           save={(p) => {
             B(p);
+            localStorage.showSong = String(p.songAudience === "server");
             localStorage.profile = JSON.stringify(p);
             socket.emit("profile", p);
           }}
@@ -1204,6 +1375,7 @@ function App() {
 }
 function Modal({
   creating,
+  song,
   h,
   change,
   dialog: d,
@@ -1221,7 +1393,8 @@ function Modal({
     [temporary, Y] = useState(false),
     [bio, J] = useState(profile.bio || ""),
     [status, Q] = useState(profile.status || "Online"),
-    [banner, W] = useState(profile.banner || "#624cbe");
+    [details, setDetails] = useState(() => initialDetails(profile)),
+    [banner, W] = useState(profile.banner || "#29749a");
   const [shirt, wear] = useState(profile.shirt || 0),
     [hat, accessory] = useState(profile.hat || 0);
   const [photo, setPhoto] = useState(profile.photo || "");
@@ -1262,6 +1435,7 @@ function Modal({
         });
       else
         save({
+          ...detailsForSave(details, profile),
           name: name.trim(),
           avatar: choice,
           photo,
@@ -1329,27 +1503,27 @@ function Modal({
                   avatar={choice}
                   {...{ shirt, hat, wear, accessory }}
                 />
-                <input
-                  placeholder="Sobre mim"
-                  maxLength={120}
-                  value={bio}
-                  onChange={(e) => J(e.target.value)}
+                <ProfileEditor
+                  value={details}
+                  set={setDetails}
+                  profile={{
+                    ...profile,
+                    name,
+                    avatar: choice,
+                    shirt,
+                    hat,
+                    photo,
+                  }}
+                  status={status}
+                  changeStatus={Q}
+                  banner={banner}
+                  changeBanner={W}
+                  bio={bio}
+                  changeBio={J}
+                  role={h.me?.role}
+                  song={song}
+                  version={h.data.presenceVersion}
                 />
-                <div className="flags">
-                  <select value={status} onChange={(e) => Q(e.target.value)}>
-                    {["Online", "Ausente", "Não perturbe", "Invisível"].map(
-                      (x) => (
-                        <option key={x}>{x}</option>
-                      ),
-                    )}
-                  </select>
-                  <input
-                    aria-label="Cor do perfil"
-                    type="color"
-                    value={banner}
-                    onChange={(e) => W(e.target.value)}
-                  />
-                </div>
               </>
             )}
             {personal && (

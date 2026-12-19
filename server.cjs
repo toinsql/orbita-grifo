@@ -43,21 +43,32 @@ const storage = require("./persistence.cjs"),
   loading = new Map(),
   saved = new WeakMap();
 async function prepare(key) {
-  if(retired.has(key))return;
+  if (retired.has(key)) return;
   const snapshot = await storage.load(key);
-  if(snapshot?.deleted){retired.add(key);return;}
+  if (snapshot?.deleted) {
+    retired.add(key);
+    return;
+  }
   if (!snapshot) return;
   const rows = snapshot.rooms.map((v) => ({
     ...room(v.id, v.name, v.theme, v.mode),
     ...v,
   }));
-  if(snapshot.hub?.soundIds?.length){
-    const audio=await storage.loadMany(snapshot.hub.soundIds.map(id=>"asset-"+id));
-    snapshot.hub.sounds=audio.filter(a=>a?.pcm&&snapshot.hub.soundIds.includes(a.id));
+  if (snapshot.hub?.soundIds?.length) {
+    const audio = await storage.loadMany(
+      snapshot.hub.soundIds.map((id) => "asset-" + id),
+    );
+    snapshot.hub.sounds = audio.filter(
+      (a) => a?.pcm && snapshot.hub.soundIds.includes(a.id),
+    );
   }
-  if(snapshot.hub?.assetIds?.length){
-    const assets=await storage.loadMany(snapshot.hub.assetIds.map(id=>"asset-"+id));
-    snapshot.hub.assets=snapshot.hub.assetIds.map(id=>assets.find(a=>a.id===id)).filter(Boolean);
+  if (snapshot.hub?.assetIds?.length) {
+    const assets = await storage.loadMany(
+      snapshot.hub.assetIds.map((id) => "asset-" + id),
+    );
+    snapshot.hub.assets = snapshot.hub.assetIds
+      .map((id) => assets.find((a) => a.id === id))
+      .filter(Boolean);
   }
   await require("./links.cjs").restore(key.slice(6), snapshot.linkCodes);
   spaces.set(key, rows);
@@ -73,7 +84,7 @@ async function resolveSpace(id) {
       );
     await loading.get(k);
   }
-  if(closing.has(k)||retired.has(k))return;
+  if (closing.has(k) || retired.has(k)) return;
   const space = spaces.get(k);
   if (space)
     return {
@@ -115,11 +126,13 @@ io.on("connection", (s) => {
     }
     try {
       if (pending) await pending;
-      const target=key || (event==="init" && typeof id==="string"?"space-"+id:null);
-      if(closing.has(target))await closing.get(target).catch(()=>{});
-      if(!s.connected)return;
-      if(retired.has(target)){
-        s.emit("server:removed","delete");
+      const target =
+        key ||
+        (event === "init" && typeof id === "string" ? "space-" + id : null);
+      if (closing.has(target)) await closing.get(target).catch(() => {});
+      if (!s.connected) return;
+      if (retired.has(target)) {
+        s.emit("server:removed", "delete");
         s.disconnect();
         return;
       }
@@ -236,8 +249,19 @@ io.on("connection", (s) => {
       space
         .filter((r) => !r.private)
         .map(
-          ({ id, name, theme, people, capacity, limit, mode, locked, expires }) => ({
-            capacity,limit,
+          ({
+            id,
+            name,
+            theme,
+            people,
+            capacity,
+            limit,
+            mode,
+            locked,
+            expires,
+          }) => ({
+            capacity,
+            limit,
             mode,
             locked,
             expires,
@@ -280,9 +304,9 @@ io.on("connection", (s) => {
       !/^[-a-z0-9]{8,50}$/.test(id)
     )
       return;
-    if (retired.has("space-"+id) || closing.has("space-"+id)) {
-      if(retired.has("space-"+id))s.emit("server:removed","delete");
-      else s.emit("errorMsg","Servidor em processo de exclusão.");
+    if (retired.has("space-" + id) || closing.has("space-" + id)) {
+      if (retired.has("space-" + id)) s.emit("server:removed", "delete");
+      else s.emit("errorMsg", "Servidor em processo de exclusão.");
       s.disconnect();
       return;
     }
@@ -317,29 +341,38 @@ io.on("connection", (s) => {
       () => {
         if (!current || current.private) return;
         if (!hub.voiceAccess(current.id)) {
-          user.mic=false;
-          user.cam=false;
+          user.mic = false;
+          user.cam = false;
           leave();
           s.emit("voice:removed");
-          s.emit("errorMsg","Você não tem mais acesso a essa sala.");
+          s.emit("errorMsg", "Você não tem mais acesso a essa sala.");
         } else update();
-      }, summary,
+      },
+      summary,
     );
     if (!hub) {
       space = null;
       return;
     }
-    s.on("server:delete", async (payload,ack)=>{
-      if(typeof ack!=="function")return;
-      if(!hub.confirmDeletion(payload))return ack({error:"Somente o proprietário pode excluir. Confira o nome do servidor."});
-      if(closing.has(key)||retired.has(key))return ack({error:"Exclusão já iniciada."});
-      const task=storage.retire(key);
-      closing.set(key,task);
-      try {await task;}
-      catch {
+    s.on("server:delete", async (payload, ack) => {
+      if (typeof ack !== "function") return;
+      if (!hub.confirmDeletion(payload))
+        return ack({
+          error:
+            "Somente o proprietário pode excluir. Confira o nome do servidor.",
+        });
+      if (closing.has(key) || retired.has(key))
+        return ack({ error: "Exclusão já iniciada." });
+      const task = storage.retire(key);
+      closing.set(key, task);
+      try {
+        await task;
+      } catch {
         closing.delete(key);
         persist();
-        return ack({error:"Não foi possível excluir o servidor. Tente novamente."});
+        return ack({
+          error: "Não foi possível excluir o servidor. Tente novamente.",
+        });
       }
       retired.add(key);
       closing.delete(key);
@@ -347,8 +380,8 @@ io.on("connection", (s) => {
       saved.delete(space);
       require("./links.cjs").revokeServer(id);
       hub.discardFiles();
-      ack({ok:true});
-      io.to(key).emit("server:removed","delete");
+      ack({ ok: true });
+      io.to(key).emit("server:removed", "delete");
       io.in(key).disconnectSockets(false);
     });
     s.join(key);
@@ -394,7 +427,7 @@ io.on("connection", (s) => {
   s.on("join", (id, code) => {
     const next = space?.find((r) => r.id === id);
     if (!hub || !next || next === current) return;
-    if(!hub.voiceAccess(id))return s.emit("errorMsg","Sala indisponível.");
+    if (!hub.voiceAccess(id)) return s.emit("errorMsg", "Sala indisponível.");
     if (
       next.private &&
       (!next.private.includes(user.uid) ||
@@ -492,7 +525,16 @@ io.on("connection", (s) => {
       user.avatar = p.avatar;
     for (const k of ["mic", "cam"])
       if (typeof p[k] === "boolean") user[k] = p[k];
-    if (p.name || p.status || p.bio !== undefined) hub?.sync(p);
+    if (
+      p.name ||
+      p.status ||
+      p.bio !== undefined ||
+      p.note !== undefined ||
+      p.pronouns !== undefined ||
+      p.songAudience ||
+      p.noteAudience
+    )
+      hub?.sync(p);
     if (current) update();
   });
   s.on("seat", (i) => {
@@ -507,16 +549,37 @@ io.on("connection", (s) => {
       update();
     }
   });
-  s.on("message", (m) => {
-    if (!current || hub?.muted() || !clean(m, 400)) return;
+  const attachments = require("./attachments.cjs");
+  s.on("room:ticket", (v, ack) => {
+    if (typeof ack !== "function") return;
+    if (
+      !current ||
+      v?.room !== current.id ||
+      hub?.muted() ||
+      !/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/.test(v.type)
+    )
+      return ack(null);
+    ack(attachments.begin(s, current, v) || null);
+  });
+  s.on("message", (m, ack) => {
+    const reply = (ok) => {
+      if (typeof ack === "function") ack(ok);
+    };
+    if (!current || hub?.muted()) return reply(false);
+    const file = m?.key && attachments.claim(s, current, m.key);
+    const text = clean(typeof m === "string" ? m : m?.text, 400);
+    if (m?.key ? !file : !text) return reply(false);
     current.chat.push({
+      ...(file ? { file } : {}),
       id: user.id,
       name: user.name,
       avatar: user.avatar,
-      text: clean(m, 400),
+      text,
       time: Date.now(),
     });
-    current.chat = current.chat.slice(-80);
+    if (current.chat.length > 80)
+      attachments.discard(current.chat.shift().file?.key);
+    reply(true);
     update();
   });
   s.on("receiveVideo", (v) => {

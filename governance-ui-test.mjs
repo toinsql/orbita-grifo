@@ -118,6 +118,7 @@ try {
     .locator(".hub-modal .directory-person")
     .filter({ hasText: "Brisa" })
     .click();
+  await host.getByText("Cargo e moderação",{exact:true}).click();
   await host.getByLabel("Cargo", { exact: true }).selectOption("Editoria");
   await guest.locator(".channel").getByText("boletim").click();
   const input = guest.getByPlaceholder("Mensagem em boletim");

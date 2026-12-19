@@ -18,7 +18,8 @@ O APK auxiliar de compartilhamento não é o aplicativo Android. Esta prévia n�
 
 Na web e no PC completo, clique na nota musical da sala. No Android toque em **Música e vídeo**. O bot ocupa uma linha própria, sem consumir um lugar de chamada. Há uma fila mista por sala. Chamada direta por código e a edição Lite não usam os bots. A fila é encerrada quando todos saem.
 
-- **Música** pesquisa no Audius. Use nome e artista ou um link público do Spotify, YouTube ou SoundCloud para consultar o título. Confira a versão antes de adicionar. Os resultados podem ser remixes ou gravações diferentes. Cada dispositivo reproduz a faixa diretamente. Se não houver resultado, tente um título mais curto.
+- **Música** usa o player oficial do YouTube. Cole o link de compartilhamento da faixa do YouTube Music, um por linha. Digitar um nome abre a busca externa. O Orbit preserva a gravação escolhida e recusa links do Spotify. Se o canal bloquear a reprodução incorporada, abra o link original ou avance na fila.
+- **Chat da sala** aceita imagens até 25 MB e vídeos MP4 ou WebM até 100 MB. Use o clipe, cole ou arraste, confira a prévia e envie. Os anexos são temporários e expiram em até 24 horas.
 - **MP3** permite enviar no PC completo e na web um arquivo autorizado ou importar um link HTTPS direto compatível com CORS. Até 12 MB por arquivo, com tráfego pelo servidor. O arquivo fica temporariamente acessível por um endereço aleatório enquanto estiver na fila. Não pode ser salvo em playlists.
 - **Vídeo** aceita links do YouTube. Escolha se todos ou só quem enviou o vídeo controlam a reprodução compartilhada. O autor pode mudar essa escolha. Se sair da chamada, os controles são liberados. A engrenagem do YouTube controla a qualidade local quando disponível. Saltos, posição e velocidades são para vídeos gravados. O site pode exigir um toque para iniciar ou impedir a incorporação. No Android escolha **Assistir aqui** para carregar o componente de vídeo.
 - **Fila** permite subir, descer e remover itens, pular, repetir e embaralhar as próximas faixas. Salve até 12 playlists por sala. Cada fila comporta até 60 itens. As listas são persistentes no servidor configurado com Supabase.
@@ -96,3 +97,11 @@ As setas ao lado da busca e Alt + ← ou Alt + → percorrem as últimas telas d
 Arraste a borda dos canais, da lista de participantes ou do chat da sala no computador. Também é possível selecionar o divisor com Tab e usar as setas. Um clique duplo restaura a largura inicial. As larguras e a preferência de recolher canais são locais.
 
 Clique com o botão direito em um canal ou conversa, ou mantenha o dedo sobre o nome no celular. O menu permite marcar como lido, silenciar avisos neste aparelho, abrir a conversa e, de acordo com o tipo de canal e suas permissões, ligar ou editar.
+
+## Perfil e privacidade da atividade
+
+Na versão web, selecione seu nome abaixo dos canais para editar pronomes, biografia, cor, foto e personagem. Escreva um status e escolha quando ele desaparece. O prazo fica preservado ao alterar outros dados. A prévia alterna entre o que um membro e um amigo conseguem ver.
+
+As opções de visibilidade da mensagem de status e do Orbit Música são independentes. O compartilhamento de música começa desligado em perfis novos. O modo Invisível oculta a atividade e a mensagem de status. Participantes de uma chamada continuam vendo quem está na sala. O modo Não perturbe silencia os avisos sonoros.
+
+Ao abrir o perfil de quem compartilha uma música, use Ouvir junto para entrar na sala ou Voltar à sala se já estiver conectado. Para faixas locais, o perfil mostra apenas Faixa local. A fila dentro da sala ainda exibe o título. A edição de perfis desta revisão precisa do cliente web atualizado.

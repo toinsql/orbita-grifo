@@ -81,7 +81,9 @@ try {
   assert.equal((await both())[0].time, 40);
   b.emit("deck", { op: "rate", value: 1.5, token });
   assert.equal((await both())[0].rate, 1.5);
-  for (const query of remote ? ["lofi", "jazz", "ambient"] : [sc, sp, yt]) {
+  b.emit("music:search",{query:sp,id:sp});
+  assert.match((await wait(b,"music:results"))[0].error,/YouTube Music/);
+  for (const query of remote ? ["lofi", "jazz", "ambient"] : [sc, sc+"2", yt]) {
     b.emit("music:search", { query, id: query });
     const [r] = await wait(b, "music:results");
     assert.ok(r.items?.length, JSON.stringify(r));
@@ -111,6 +113,23 @@ try {
   b.emit("deck", { op: "end", token: d.token });
   const [[next]] = await Promise.all([both(), wait(late)]);
   assert.equal(next.queue.length, 3);
+  if(!remote){
+    const who=next.queue[0].owner;
+    const info=()=>other.timeout(3000).emitWithAck("profile:music",who);
+    const updated=wait(other,"community");
+    b.emit("activity",next.queue[0].title);
+    await updated;
+    const playing=await info();
+    assert.equal(playing.provider,"Audius");
+    assert.equal(playing.artist,"Test");
+    assert.equal(playing.duration,45);
+    assert.equal(playing.room,"chill");
+    assert(!playing.source);
+    const hidden=wait(other,"community");
+    b.emit("profile",{songAudience:"friends"});
+    await hidden;
+    assert.equal(await info(),null);
+  }
   a.emit("deck", { op: "stop", token: next.token });
   assert.equal((await both())[0].queue.length, 0);
   b.emit("deck", { op: "load", id: lists[0].id });
@@ -131,6 +150,15 @@ try {
   host.emit("deck", { op: "seek", token: live.token, value: 80 });
   host.emit("deck", { op: "loop", token: live.token });
   assert.equal((await wait(guest))[0].time, 0);
+  const original=urls=>guest.timeout(4000).emitWithAck("deck",{op:"original",urls});
+  const song="https://music.youtube.com/watch?v=aqz-KE-bpKQ";
+  assert.ok((await original([song,"https://open.spotify.com/track/1234567890123456789012"])).error);
+  assert.ok((await original([song])).ok);
+  const [listener,snapshot]=await join("cine");
+  assert.equal(snapshot.queue.length,2);
+  assert.equal(snapshot.queue[1].source,"aqz-KE-bpKQ");
+  assert.equal(snapshot.queue[1].music,true);
+  listener.close();
   host.close();
   assert.equal((await wait(guest))[0].queue[0].exclusive, false);
   console.log(

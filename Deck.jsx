@@ -165,7 +165,7 @@ function VideoControls({ d, send, me, toast }) {
   );
 }
 
-function Frame({ d, send, toast }) {
+function Frame({ d, send, toast, notice }) {
   const ref = useRef(),
     current = useRef(d);
   current.current = d;
@@ -199,6 +199,7 @@ function Frame({ d, send, toast }) {
       if (info && typeof info === "object") {
         send("info", {
           title: info.title,
+          artist: info.artist,
           live: info.live,
           duration: info.duration,
           rates: info.rates,
@@ -212,12 +213,20 @@ function Frame({ d, send, toast }) {
         case "end":
           send("end");
           break;
+        case "playing":
+          notice("");
+          break;
+        case "restricted":
+          notice(
+            "O canal não permite assistir aqui. Abra no YouTube ou pule para o próximo.",
+          );
+          break;
         case "error":
-          toast("Player indisponível. Confira o link ou pule para o próximo.");
+          notice("O YouTube não carregou este vídeo.");
           break;
         case "slow":
         case "blocked":
-          toast("Toque no player para liberar a reprodução.");
+          notice("Toque no player para liberar a reprodução.");
           break;
       }
     };
@@ -248,16 +257,20 @@ export function Deck({ deck, toast, me, admin }) {
     [name, N] = useState(""),
     [listen, L] = useState(true),
     [big, G] = useState(false),
+    [notice, warn] = useState(""),
+    [attempt, retry] = useState(0),
     [hide, H] = useState(false);
   const q = d?.queue || [],
     song = q[0],
-    video = song?.kind === "video";
+    video = song?.kind === "video" && !song.music,
+    youtube = song?.provider === "YouTube";
   const locked = song?.exclusive && song.owner !== me;
   const send = (op, opts = {}) =>
     socket.emit("deck", { op, token: d?.token, ...opts });
   useEffect(() => {
     G(false);
     H(false);
+    warn("");
   }, [d?.token]);
   useEffect(() => {
     const key = (e) => {
@@ -286,8 +299,9 @@ export function Deck({ deck, toast, me, admin }) {
         className={
           "sky-deck " +
           (open ? "expanded" : "compact") +
+          (song?.music ? " music" : "") +
           (big ? " theater" : "") +
-          (hide && !open ? " hide-player" : "")
+          (hide && video && !open ? " hide-player" : "")
         }
         aria-label="Central de mídia"
       >
@@ -336,18 +350,44 @@ export function Deck({ deck, toast, me, admin }) {
             <div className="deck-now">
               <b>{song.title}</b>
               <small>
-                {song.provider} · {song.by}
+                {song.music ? "YouTube Music" : song.provider} · {song.by}
               </small>
             </div>
-            {listen && !video && (
+            {listen && !video && !youtube && (
               <Track key={d.token} {...{ d, send, toast }} />
             )}
-            {listen && video && (
+            {listen && youtube && (
               <div className="deck-frame">
-                <Frame key={d.token} {...{ d, send, toast }} />
+                <Frame
+                  key={d.token + attempt}
+                  notice={warn}
+                  {...{ d, send, toast }}
+                />
               </div>
             )}
-            {video && <VideoControls {...{ d, send, me, toast }} />}
+            {listen && youtube && (
+              <div className="provider-status">
+                {notice && <span role="status">{notice}</span>}
+                {(notice || open) && (
+                  <div>
+                    <a href={song.url} target="_blank" rel="noreferrer">
+                      Abrir no {song.provider}
+                    </a>
+                    {notice && (
+                      <button
+                        onClick={() => {
+                          warn("");
+                          retry((v) => v + 1);
+                        }}
+                      >
+                        Tentar de novo
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {youtube && <VideoControls {...{ d, send, me, toast }} />}
             <div className="deck-actions">
               <Control
                 label={
@@ -384,7 +424,7 @@ export function Deck({ deck, toast, me, admin }) {
               >
                 <Repeat />
               </Control>
-              {listen && video && (
+              {listen && youtube && (
                 <Control
                   label={big ? "Reduzir player" : "Ampliar player"}
                   onClick={() => {
@@ -525,7 +565,7 @@ export function Deck({ deck, toast, me, admin }) {
                     <div>
                       <b>{x.title}</b>
                       <small>
-                        {x.provider} · {x.by}
+                        {x.music ? "YouTube Music" : x.provider} · {x.by}
                       </small>
                     </div>
                     {!!i && (

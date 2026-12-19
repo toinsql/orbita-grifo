@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { track, socket } from "./call";
+import { track, local } from "./call";
 let context,
   uses = 0;
 function monitor(t, report) {
@@ -117,10 +117,9 @@ export function VoiceSettings({ toast }) {
       {[
         "Cancelamento de eco",
         "Ganho automático",
-        "Compartilhar Orbit Música",
         "Silenciar notificações",
       ].map((name, i) => {
-        const key = ["echo", "gain", "showSong", "silent"][i];
+        const key = ["echo", "gain", "silent"][i];
         return (
           <label key={key}>
             <input
@@ -130,7 +129,17 @@ export function VoiceSettings({ toast }) {
               }
               onChange={(e) => {
                 localStorage[key] = e.target.checked;
-                if (i === 2 && !e.target.checked) socket.emit("activity", "");
+                const mic = local[0];
+                if (i < 2 && mic)
+                  mic
+                    .applyConstraints({
+                      ...mic.getConstraints(),
+                      [i ? "autoGainControl" : "echoCancellation"]:
+                        e.target.checked,
+                    })
+                    .catch(() =>
+                      toast("Para aplicar o ajuste, religue o microfone."),
+                    );
               }}
             />
             {name}

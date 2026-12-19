@@ -65,6 +65,7 @@ export function setTrack(i, t) {
   if (i === 2 && local[i]) window.orbitaDesktop?.end?.();
   if (i === 3) local[i]?.dispose?.();
   local[i]?.stop();
+  if(t&&t.kind==="audio")t.contentHint=i===3?"music":"speech";
   local[i] = t;
   relay();
   for (const p of peers.values())

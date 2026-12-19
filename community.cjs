@@ -1,4 +1,5 @@
 const { randomUUID, createHash } = require("node:crypto");
+const presence = require("./presence.cjs");
 const communities = new WeakMap();
 const clean = (s, len = 64) =>
   typeof s === "string" ? s.trim().slice(0, len) : "";
@@ -58,7 +59,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
         owner: saved.owner,
         roles: saved.roles,
         audit: saved.audit,
-        users: new Map(saved.users),
+        users: new Map(saved.users.map(([id,p])=>[id,presence.stored(p)])),
         bans: new Set(saved.bans),
         friends: new Map(saved.friends),
         blocked: new Map(saved.blocked.map(([k, l]) => [k, new Set(l)])),
@@ -99,20 +100,17 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
     const members = Array.from(g.users.values())
       .filter(
         (m) =>
-          (m.online && m.status !== "Invisível") ||
-          m.uid === to ||
+          (m.online && m.status !== "Invisível" && !block(to,m.uid) && !block(m.uid,to)) ||
+          m.uid === to || block(to,m.uid) ||
           g.friends.has([m.uid, to].sort().join(":")) ||
           [...g.threads.values()].some(
             (t) => t.members?.includes(to) && t.members.includes(m.uid),
           ),
       )
       .map((m) => ({
-        ...m,
+        ...presence.visibleProfile(m,to,g.friends.get([m.uid,to].sort().join(":")),block(to,m.uid)||block(m.uid,to)),
         color:policy.role(g,m.role)?.color,
         canModerate:policy.canModerate(g,to,m),
-        activity: m.online && m.status !== "Invisível" ? m.activity : null,
-        online: m.online && m.status !== "Invisível",
-        status: m.status === "Invisível" && m.uid !== to ? "Offline" : m.status,
         friend: g.friends.get([m.uid, to].sort().join(":")) || null,
         blocked: !!block(to, m.uid),
       }));
@@ -131,6 +129,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
       welcome:g.welcome,
       roleSettings:g.roleSettings,
       settingsVersion:3,
+      presenceVersion:1,
       name: g.name,
       members,
       threads,
@@ -161,6 +160,9 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
     if (!member.status) member.status = "Online";
     if (typeof p.banner === "string" && /^#[a-f0-9]{6}$/i.test(p.banner))
       member.banner = p.banner;
+    presence.sync(member,p,profile);
+    if(!member.activity)g.activitySource?.delete(uid);
+    if(p.note!==undefined||p.pronouns!==undefined)persist();
     broadcast();
   }
   profile.uid = uid;
@@ -175,9 +177,36 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
     credits -= cost;
     return true;
   }
+  s.on("profile:mutual",(target,ack)=>{
+    if(typeof ack!=="function"||!permit())return;
+    if(typeof target!=="string"||target===uid||!g.users.has(target)||block(uid,target)||block(target,uid))return ack([]);
+    const friends=(a,b)=>g.friends.get([a,b].sort().join(":"))==="ok";
+    const visiblePeer=roster(uid).members.some(m=>m.uid===target);
+    if(!visiblePeer)return ack([]);
+    ack([...g.users.keys()].filter(id=>friends(id,uid)&&friends(id,target)&&!g.bans.has(id)&&!g.users.get(id).left));
+  });
+  s.on("profile:music",(target,ack)=>{
+    if(typeof ack!=="function")return;
+    if(!permit()||typeof target!=="string")return ack(null);
+    const peer=g.users.get(target),source=g.activitySource?.get(target);
+    if(!peer||!source)return ack(null);
+    const friend=g.friends.get([uid,target].sort().join(":"));
+    const allowed=presence.visibleProfile(peer,uid,friend,block(uid,target)||block(target,uid));
+    if(!allowed.activity)return ack(null);
+    const room=space.find(r=>r.people[source]);
+    if(!room||room.private||room.locked||!policy.rights(g,g.voice.get(room.id)||{},uid).read)return ack(null);
+    const track=require("./deck.cjs").listening(room);
+    if(!track||track.title.trim()!==allowed.activity)return ack(null);
+    ack({...track,room:room.id,roomName:room.name});
+  });
   s.on("activity", (song) => {
-    if (!permit()) return;
-    member.activity = clean(song, 80);
+    if (song && !permit()) return;
+    const title=member.status==="Invisível"||member.songAudience==="none"?"":clean(song,80);
+    if(!title&&(!member.activity||g.activitySource?.get(uid)!==s.id))return;
+    member.activity = title;
+    g.activitySource??=new Map();
+    if(title)g.activitySource.set(uid,s.id);
+    else g.activitySource.delete(uid);
     broadcast();
   });
   const prices = [5, 12, 10, 18, 8];
@@ -232,6 +261,7 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
   });
   function expireChannels() {
     let changed=false;
+    for(const user of g.users.values())if(presence.expire(user))changed=true;
     for(const [id,t] of g.threads) {
       if(!policy.inactive(t)) continue;
       for(const m of t.messages) {
@@ -620,6 +650,10 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
   });
   s.on("disconnect", () => {
     g.connections.delete(s.id);
+    if(g.activitySource?.get(uid)===s.id){
+      g.activitySource.delete(uid);
+      delete member.activity;
+    }
     if (!g.connections.size) {
       clearInterval(g.expiryTimer);
       g.expiryTimer=null;
@@ -649,13 +683,13 @@ function connect(io, s, space, profile, identity, saved, persist, recheck, summa
             p.muted ||
             [...g.voice.values()].some(t=>t.rules?.some(r=>r.uid===id)) ||
             [...g.threads.values()].some(t=>t.rules?.some(r=>r.uid===id)) ||
-            g.blocked.has(id) ||
+            g.blocked.has(id) || [...g.blocked.values()].some(ids=>ids.has(id)) ||
             id === g.owner ||
             p.role !== "Membro" ||
             [...g.threads.values()].some((t) => t.members?.includes(id)) ||
             [...g.friends.keys()].some((k) => k.includes(id)),
         )
-        .map(([id, p]) => [id, { ...p, online: false }]),
+        .map(([id, p]) => [id, presence.stored(p)]),
       bans: [...g.bans],
       friends: [...g.friends],
       blocked: [...g.blocked].map(([k, v]) => [k, [...v]]),

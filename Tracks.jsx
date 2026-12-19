@@ -8,9 +8,14 @@ export function SearchMusic({ send, done }) {
   const [q, Q] = useState(""),
     [result, R] = useState(),
     [busy, B] = useState(false);
-  const id = useRef(),
-    pick = useRef(),
-    timerStart = useRef();
+  const pick = useRef();
+  const links = q.trim().split(/\s+/);
+  const directLink = /^https?:/i.test(q.trim());
+  const youtube = links.every((link) =>
+    /^https:\/\/(?:(?:(?:www|m|music)\.)?youtube\.com|youtu\.be)\//i.test(link),
+  );
+  const searchUrl =
+    "https://music.youtube.com/search?q=" + encodeURIComponent(q.trim());
   async function upload(file) {
     if (!file) return;
     B(true);
@@ -92,55 +97,67 @@ export function SearchMusic({ send, done }) {
       B(false);
     }
   }
-  useEffect(() => {
-    let timer;
-    const receive = (r) => {
-      if (r.id === id.current) {
-        clearTimeout(timer);
-        R(r);
-        B(false);
-      }
-    };
-    const start = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        B(false);
-        R({ error: "Busca demorou demais. Tente pelo nome." });
-      }, 19000);
-    };
-    socket.on("music:results", receive);
-    timerStart.current = start;
-    return () => {
-      clearTimeout(timer);
-      socket.off("music:results", receive);
-    };
-  }, []);
   return (
     <>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!q.trim()) return;
+          if (!q.trim() || busy) return;
+          if (!directLink) {
+            window.open(searchUrl, "_blank", "noopener,noreferrer");
+            return;
+          }
+          if (!youtube) {
+            R({
+              error:
+                "Use um link do YouTube Music ou YouTube. O Orbit não toca prévias do Spotify.",
+            });
+            return;
+          }
           B(true);
           R(null);
-          id.current = crypto.randomUUID();
-          timerStart.current();
-          socket.emit("music:search", { id: id.current, query: q.trim() });
+          socket
+            .timeout(8000)
+            .emit("deck", { op: "original", urls: links }, (err, r) => {
+              B(false);
+              if (err || !r?.ok)
+                return R({
+                  error:
+                    r?.error ||
+                    "O servidor não confirmou o link. Confira a conexão e a fila.",
+                });
+              Q("");
+              done();
+            });
         }}
       >
-        <input
-          type="search"
+        <label htmlFor="music-links">YouTube Music</label>
+        <textarea
+          id="music-links"
           required
-          maxLength={500}
+          rows={2}
+          maxLength={9000}
           value={q}
-          onChange={(e) => Q(e.target.value)}
-          placeholder="Nome, artista ou link de música"
+          onChange={(e) => {
+            Q(e.target.value);
+            R(null);
+          }}
+          placeholder="Cole o link da faixa ou digite o nome para buscar"
         />
         <button disabled={busy || !q.trim()} className="deck-add">
-          <Search />
-          {busy ? "Buscando…" : "Buscar versões"}
+          {directLink ? <Plus /> : <Search />}
+          {busy
+            ? "Aguarde…"
+            : directLink
+              ? "Adicionar à fila"
+              : "Buscar no YouTube Music"}
         </button>
       </form>
+      <p>
+        Na música, escolha Compartilhar e copie o link. Cole aqui um link por
+        linha para ouvir na sala.
+      </p>
+      {result?.error && <p role="alert">{result.error}</p>}
       <input
         hidden
         type="file"
@@ -161,49 +178,6 @@ export function SearchMusic({ send, done }) {
         </button>
       )}
       <small>Envie apenas áudio autorizado. O MP3 é temporário.</small>
-      <p>
-        Links do YouTube, SoundCloud e Spotify identificam a música. Escolha uma
-        versão do Audius para ouvir na sala. Pode ser outro artista ou remix.
-      </p>
-      {result?.error && <p role="alert">{result.error}</p>}
-      {result?.items && (
-        <>
-          <b>{result.title}</b>
-          {!result.items.length && (
-            <p>Sem versões disponíveis. Tente outro título.</p>
-          )}
-          {result.items.map((x) => (
-            <div className="deck-row" key={x.source}>
-              {x.cover && (
-                <img
-                  alt=""
-                  width="42"
-                  height="42"
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  src={x.cover}
-                />
-              )}
-              <div>
-                <b title={x.title}>{x.title}</b>
-                <small>
-                  {x.artist} · {duration(x.duration)} · Audius
-                </small>
-              </div>
-              <button
-                title={"Adicionar " + x.title}
-                onClick={() => {
-                  send("select", { source: x.source });
-                  done();
-                }}
-              >
-                <Plus />
-                Adicionar
-              </button>
-            </div>
-          ))}
-        </>
-      )}
     </>
   );
 }

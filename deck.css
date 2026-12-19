@@ -359,3 +359,48 @@
     padding: 8px 3px;
   }
 }
+
+.provider-status {
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.provider-status > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.provider-status a {
+  color: var(--brand-bright);
+  padding: 8px 0;
+}
+.provider-status button {
+  background: #283847;
+  padding: 8px;
+  border-radius: 6px;
+}
+@media (max-width: 420px) {
+  .sky-deck .deck-top {
+    gap: 3px;
+  }
+  .deck-top .bot-title {
+    min-width: 0;
+    font-size: 14px;
+  }
+  .deck-top .bot-title em {
+    display: none;
+  }
+}
+
+@media (max-width:700px) {
+  .sky-deck.compact.music:not(.theater) {
+    width: min(292px, calc(100vw - 16px));
+    gap: 0;
+  }
+  .compact.music:not(.theater) :is(.sky-video,.deck-actions,.deck-now small) {
+    display:none;
+  }
+  .compact.music:not(.theater) .deck-now b {font-size:13px}
+}

@@ -89,6 +89,11 @@ function attach(io, s, get) {
     )
       return;
     const report = (result) => s.emit("music:results", { ...result, id });
+    if (/spotify\.com|spotify:|spotify\.link/i.test(v.query)) {
+      ++serial;
+      choices=[];
+      return report({error:"Use o link original do YouTube Music na versão web do Orbit."});
+    }
     if (Date.now() - lastSearch < 800)
       return report({ error: "Aguarde um instante e tente novamente." });
     lastSearch = Date.now();
@@ -108,13 +113,21 @@ function attach(io, s, get) {
   });
   let credits = 18,
     at = Date.now();
-  s.on("deck", (v) => {
+  s.on("deck", (v, ack) => {
     const { room, user, hub, channel, persist } = get();
-    if (!room || !v || hub?.muted()) return;
+    const respond = (result) => {
+      if (typeof ack === "function") ack(result);
+      else if (result.error && v?.op==="original") s.emit("errorMsg",result.error);
+    };
+    if (!room || !v || hub?.muted())
+      return respond({
+        error: "Entre na sala e confira a permissão para controlar a fila.",
+      });
     const now = Date.now();
     credits = Math.min(18, credits + (now - at) / 250);
     at = now;
-    if (credits < 1) return;
+    if (credits < 1)
+      return respond({ error: "Aguarde um instante e tente novamente." });
     credits--;
     const d = state(room),
       q = d.queue,
@@ -136,6 +149,27 @@ function attach(io, s, get) {
       return true;
     };
     switch (v.op) {
+      case "original": {
+        const urls = Array.isArray(v.urls) ? v.urls : [v.url];
+        if (!urls.length || urls.length > 60)
+          return respond({ error: "Escolha de 1 a 60 músicas." });
+        const items = urls.map(parse);
+        if (items.some((item) => item?.provider !== "YouTube"))
+          return respond({
+            error:
+              "Cole o link de uma música do YouTube Music ou YouTube. A fila não aceita prévias do Spotify.",
+          });
+        for (const item of items) {
+          // Older clients also need to open a visible YouTube player.
+          item.kind = "video";
+          item.music = true;
+          item.title = "YouTube Music · " + item.source;
+          item.url = "https://music.youtube.com/watch?v=" + item.source;
+        }
+        if (!push(items)) return respond({ error: "A fila está cheia." });
+        respond({ ok: true });
+        break;
+      }
       case "file": {
         if (q.length >= 60 || !uploads.accept(s, room, v.id))
           return fail("Não foi possível anexar o MP3.");
@@ -164,9 +198,7 @@ function attach(io, s, get) {
           return fail("Escolha de 1 a 60 links.");
         const items = urls.map(parse);
         if (items.some((x) => !x))
-          return fail(
-            "Use links públicos de vídeos do YouTube, Spotify ou SoundCloud.",
-          );
+          return fail("Use links públicos de vídeos do YouTube.");
         if (v.kind !== "video" || items.some((x) => x.provider !== "YouTube"))
           return fail("Para música, busque e confirme uma versão disponível.");
         for (const item of items) {
@@ -253,9 +285,16 @@ function attach(io, s, get) {
             if (
               typeof v.title === "string" &&
               v.title.trim() &&
-              current.title.startsWith("YouTube ·")
+              (current.title.startsWith("YouTube ·") ||
+                current.title.startsWith("YouTube Music ·"))
             )
               current.title = v.title.trim().slice(0, 80);
+            if (
+              current.music &&
+              current.provider === "YouTube" &&
+              typeof v.artist === "string"
+            )
+              current.artist = v.artist.trim().slice(0, 60);
             if (Number.isFinite(v.duration) && v.duration > 0)
               d.duration = Math.min(v.duration, 864000);
             if (Array.isArray(v.rates))
@@ -268,7 +307,8 @@ function attach(io, s, get) {
           case "rate":
           case "jump":
           case "seek": {
-            if (current.kind !== "video" || !Number.isFinite(v.value)) return;
+            if (current.provider !== "YouTube" || !Number.isFinite(v.value))
+              return;
             let at =
               d.time + (d.playing ? ((now - d.stamp) * d.rate) / 1000 : 0);
             if (v.op === "rate") {
@@ -343,7 +383,31 @@ function depart(io, channel, room) {
     }
   if (changed) send(io.to(channel), room);
 }
+function listening(room) {
+  const d = decks.get(room),
+    item = d?.queue[0];
+  if (!d?.playing || !(item?.kind === "music" || item?.music)) return null;
+  const duration = d.duration || item.duration || 0;
+  const elapsed = Math.max(
+    0,
+    d.time + ((Date.now() - d.stamp) * (d.rate || 1)) / 1000,
+  );
+  const safeUrl =
+    /^https:\/\/(?:music\.youtube\.com|audius\.co|youtu\.be|open\.spotify\.com|soundcloud\.com)\//;
+  return {
+    title: item.provider === "MP3" ? "Faixa local" : item.title.slice(0, 80),
+    artist: item.provider === "MP3" ? "" : item.artist || "",
+    provider: item.provider,
+    duration,
+    elapsed: duration ? Math.min(elapsed, duration) : elapsed,
+    url: safeUrl.test(item.url) ? item.url : null,
+    cover: /^https:\/\/[a-z0-9.-]+\.audius\.co\//i.test(item.cover)
+      ? item.cover
+      : null,
+  };
+}
 module.exports = {
+  listening,
   attach,
   send,
   depart,

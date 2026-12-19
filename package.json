@@ -4,7 +4,7 @@
   "description": "",
   "main": "server.cjs",
   "scripts": {
-    "test": "node room-test.mjs && node deck-test.mjs && node links-test.mjs && node permissions-test.mjs && node sky-test.mjs",
+    "test": "node room-test.mjs && node deck-test.mjs && node links-test.mjs && node permissions-test.mjs && node presence-test.mjs && node sky-test.mjs",
     "test:integration": "node integration.mjs",
     "build": "vite build",
     "postbuild": "node downloads.mjs",

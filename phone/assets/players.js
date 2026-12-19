@@ -1,4 +1,4 @@
-// The only embedded component is the YouTube video. Music uses the native audio path.
+// YouTube video and YouTube Music use the visible official player.
 function createDeckPlayer(item, origin, notify) {
   let desired,
     player,
@@ -17,6 +17,7 @@ function createDeckPlayer(item, origin, notify) {
     const info = {
       live,
       title: data.title || "",
+      artist: data.author || "",
       duration: live ? 0 : player.getDuration(),
       rates: live ? [] : player.getAvailablePlaybackRates?.() || [1],
     };
@@ -59,10 +60,14 @@ function createDeckPlayer(item, origin, notify) {
           report();
           apply();
         },
-        onError: () => notify("error"),
+        onError: (e) => {
+          clearTimeout(timeout);
+          notify(e.data === 101 || e.data === 150 ? "restricted" : "error");
+        },
         onAutoplayBlocked: () => notify("blocked"),
         onStateChange: (e) => {
           report();
+          if (e.data === 1) notify("playing");
           if (e.data === 0 && desired?.playing && !finished) {
             finished = true;
             notify("end");
