@@ -1,11 +1,11 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { _electron as electron } from "playwright";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { mkdtempSync } from "node:fs";
+import { readFileSync, mkdtempSync } from "node:fs";
 const dir = process.env.SKY_PACKAGE;
 const session = randomBytes(16).toString("hex");
 const server = spawn(path.join(dir, "Orbita.exe"), ["--test-server"], {
@@ -50,6 +50,67 @@ try {
   await page.locator(".sky-mask").waitFor({ timeout: 45000 });
   await page.getByText("Cancelar", { exact: true }).click();
   await page.waitForSelector(".sky-hero");
+  assert.equal(await app.evaluate(({ app }) => app.getName()), "Orbit");
+  const sounds = JSON.parse(readFileSync("sounds.json", "utf8"));
+  const pack = JSON.parse(readFileSync("sky-pack.json", "utf8"));
+  const files = [
+    "/sky-emoji.webp",
+    "/emojibase-license.txt",
+    "/twemoji-license.txt",
+    "/gifenc-license.txt",
+    "/sounds/credits.txt",
+    ...sounds.map((s) => "/sounds/" + s.id + ".mp3"),
+    ...pack.map((p) => p.data),
+  ];
+  const served = await page.evaluate(async (paths) => {
+    const results = [];
+    for (const file of paths) {
+      const response = await fetch(file);
+      if (!response.ok) throw Error(file + " " + response.status);
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        await response.arrayBuffer(),
+      );
+      results.push([
+        file,
+        response.headers.get("content-type"),
+        Array.from(new Uint8Array(digest), (x) =>
+          x.toString(16).padStart(2, "0"),
+        ).join(""),
+      ]);
+    }
+    return results;
+  }, files);
+  for (const [file, mime, hash] of served) {
+    const type = {
+      gif: "image/gif",
+      png: "image/png",
+      webp: "image/webp",
+      mp3: "audio/mpeg",
+      txt: "text/plain",
+    }[file.split(".").at(-1)];
+    assert.equal(mime.split(";")[0], type, file);
+    assert.equal(
+      hash,
+      createHash("sha256")
+        .update(readFileSync("public" + file))
+        .digest("hex"),
+      file,
+    );
+  }
+  await page.evaluate(() => {
+    const a = document.createElement("a");
+    a.href = "/sounds/credits.txt";
+    a.target = "_blank";
+    document.body.append(a);
+    a.click();
+    a.remove();
+  });
+  const credits = page.getByRole("dialog", { name: "Créditos e licenças" });
+  await credits.getByText(/Kenney/).waitFor({ timeout: 5000 });
+  await credits.getByText("Fechar", { exact: true }).click();
+  await credits.waitFor({ state: "detached" });
+  console.log("Desktop assets verified", served.length);
   if (live) {
     const { io } = await import("socket.io-client");
     client = io("https://orbita-grifo.onrender.com", {

@@ -1,5 +1,11 @@
 Unicode True
 RequestExecutionLevel user
+VIProductVersion "4.0.2.0"
+VIAddVersionKey "ProductName" "Orbit Lite"
+VIAddVersionKey "FileDescription" "Orbit Lite Setup"
+VIAddVersionKey "ProductVersion" "4.0.2"
+VIAddVersionKey "FileVersion" "4.0.2"
+VIAddVersionKey "LegalCopyright" "Orbit"
 Name "Orbit Lite"
 OutFile "Orbita-Lite-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\OrbitaLite"
@@ -14,6 +20,7 @@ Section "Orbit Lite"
   CreateShortcut "$SMPROGRAMS\Orbit Lite.lnk" "$INSTDIR\Orbita-Lite.exe"
  CreateShortcut "$DESKTOP\Orbit Lite.lnk" "$INSTDIR\Orbita-Lite.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaLite" "DisplayName" "Orbit Lite"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaLite" "DisplayVersion" "4.0.2"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaLite" "UninstallString" '"$INSTDIR\Remover.exe"'
 SectionEnd
 Section "Uninstall"

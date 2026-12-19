@@ -1,29 +1,29 @@
 {
-  "tag_name": "v4.0.1-preview.2",
+  "tag_name": "v4.0.2-preview.3",
   "assets": [
     {
-      "name": "Concord-Sky-Linux.tar.gz",
-      "size": 137863600,
-      "digest": "sha256:9afe66ab48e5127a314774a272e31719a64cd35e76121819b5e3806ad3c49613",
-      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.1-preview.2/Concord-Sky-Linux.tar.gz"
+      "name": "Orbit-Linux.tar.gz",
+      "size": 140433549,
+      "digest": "sha256:cc3e9bdde30ca9bca713ab08a9d5e85a67e89aa68bfaf5c8fd6bebb56e8b168d",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.3/Orbit-Linux.tar.gz"
     },
     {
-      "name": "Concord-Sky-Lite-Setup.exe",
-      "size": 6259131,
-      "digest": "sha256:7864a796ce4ad94b560b6a77beb0951588895ffb0df38ddd066fccee588c1938",
-      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.1-preview.2/Concord-Sky-Lite-Setup.exe"
+      "name": "Orbit-Lite-Setup.exe",
+      "size": 6208305,
+      "digest": "sha256:671fa79a2a45675105e063d8fcfd0fdf36f7c16ce5714e87091c80a10ede70bd",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.3/Orbit-Lite-Setup.exe"
     },
     {
-      "name": "Concord-Sky-Setup.exe",
-      "size": 170902093,
-      "digest": "sha256:e5b5a64c82186c1d0495d0eb5235a7f07e15080aaf7dfc601632653956feda67",
-      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.1-preview.2/Concord-Sky-Setup.exe"
+      "name": "Orbit-Setup.exe",
+      "size": 173391506,
+      "digest": "sha256:374e8c50fcdb57ff42224f4f8d029fe08915c74afc93e732b211111ac02ea5c5",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.3/Orbit-Setup.exe"
     },
     {
       "name": "SHA256SUMS.txt",
-      "size": 272,
-      "digest": "sha256:1ffa9d6e2af9476b07267e39cd024e064a9251e462faf19ffb6a12b793358b57",
-      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.1-preview.2/SHA256SUMS.txt"
+      "size": 254,
+      "digest": "sha256:534d3dcc72e3b06c71162d0f14d036377af8dfdd665819dd0bbf8f95fe114f19",
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/v4.0.2-preview.3/SHA256SUMS.txt"
     }
   ]
 }

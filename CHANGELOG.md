@@ -1,8 +1,14 @@
-# Orbit · Em desenvolvimento
+# Orbit 4.0.2 · Prévia 3
 
 - Nova identidade em azul-claro no aplicativo, no ícone e nos downloads. Identificadores e protocolo de convites preservados para compatibilidade.
 - Administração de servidores com hierarquia, permissões, pastas, saída, transferência e exclusão com confirmação.
 - Seletor de mídia com busca em português, favoritos, recentes, figurinhas, GIFs e pacotes do servidor. Área de imagens com prévia, recorte e arraste.
+
+- Busca com Ctrl + K, histórico, redimensionamento dos painéis e ações de canal por clique direito ou toque prolongado.
+- Resenha com 16 sons CC0, prévias, volume, favoritos, atalhos e efeitos personalizados.
+- Instaladores Windows completo e Lite e pacote Linux x64 com nome Orbit e versão 4.0.2. O aplicativo completo inclui as reações, os emojis e as licenças para leitura local.
+- As novidades de servidor, incluindo busca no histórico de mensagens, administração avançada e envio de efeitos, exigem o backend atualizado. O serviço público continuava em 4.0.1 durante a preparação desta prévia.
+- Windows completo testado com convite público. Instaladores sem assinatura de editor. Linux verificado por conteúdo, sem execução nativa. Lite inclui voz, chat e tela pelo servidor, sem a interface completa. Android permanece no pacote anterior até a assinatura com o certificado original.
 
 # Concord Sky 4.0.1 · Prévia 2
 

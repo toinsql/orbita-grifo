@@ -1,5 +1,11 @@
 Unicode True
 RequestExecutionLevel user
+VIProductVersion "4.0.2.0"
+VIAddVersionKey "ProductName" "Orbit"
+VIAddVersionKey "FileDescription" "Orbit Setup"
+VIAddVersionKey "ProductVersion" "4.0.2"
+VIAddVersionKey "FileVersion" "4.0.2"
+VIAddVersionKey "LegalCopyright" "Orbit"
 Name "Orbit"
 OutFile "Orbita-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Orbita"
@@ -30,7 +36,7 @@ Section "Orbit"
   CreateShortcut "$DESKTOP\Orbit.lnk" "$INSTDIR\Orbita.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayName" "Orbit"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayIcon" "$INSTDIR\Orbita.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayVersion" "4.0.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "DisplayVersion" "4.0.2"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitaDesktop" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"

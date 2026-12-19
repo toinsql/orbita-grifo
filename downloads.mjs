@@ -8,21 +8,21 @@ const platforms = [
   [
     "windows",
     "Windows",
-    "Concord-Sky-Setup.exe",
+    "Orbit-Setup.exe",
     "Windows 10 ou 11 · x64",
     "Execute o instalador para usar chamadas, Hotel e cinema.",
   ],
   [
     "lite",
     "Windows Lite",
-    "Concord-Sky-Lite-Setup.exe",
-    "Windows x64 · Rust · 4.0.0",
+    "Orbit-Lite-Setup.exe",
+    "Windows x64 · Rust · 4.0.2",
     "Execute o instalador para usar voz, chat e tela via servidor, sem bots.",
   ],
   [
     "linux",
     "Linux",
-    "Concord-Sky-Linux.tar.gz",
+    "Orbit-Linux.tar.gz",
     "Linux x64 · ambiente gráfico",
     "Extraia a pasta e execute ./Orbita. Para abrir links, execute ./protocol.sh install.",
   ],
@@ -55,7 +55,7 @@ h1{font-size:clamp(36px,5vw,64px);line-height:1.08;letter-spacing:-.045em;margin
 <div class="actions"><a id="web" href="${web}/">Usar na web</a><a href="concordsky://open">Abrir aplicativo instalado</a></div></div>
 <a href="/home-1366.png"><img alt="Início do Orbit" src="/home-1366.png"></a></header>
 <h2>Escolha sua versão</h2>
-<p>Os instaladores desta prévia ainda usam o nome anterior e a interface antiga. Confira a versão de cada pacote antes de baixar.</p><section>${platforms
+<p>A edição completa inclui busca por Ctrl + K e painéis ajustáveis. O uso de sons compartilhados, pacotes de mídia e permissões avançadas depende da versão do servidor.</p><section>${platforms
     .map(([id, name, file, req, how]) => {
       const f = asset(file);
       return `<article id="${id}"><h3>${name}</h3><small>${req}</small><p>${how}</p><a href="${f.browser_download_url}">Baixar · ${(f.size / 1048576).toFixed(1).replace(".", ",")} MiB</a><details><summary>SHA-256</summary><code>${f.digest.slice(7)}</code></details></article>`;
