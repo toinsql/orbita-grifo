@@ -17,7 +17,17 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 | 16–18 · Conversas | Testado parcialmente | Upload HTTP em dois blocos, enquete e DM. Faltam armazenamento durável dos anexos, chave para busca externa de GIFs, validação dos avisos sonoros em hardware e teste de voz gravada |
 | 19–20 · Configurações e desempenho | Em desenvolvimento | Teste de microfone e permissões. Medição de heap JS e decodificação sintética abaixo. RAM total, FPS sustentados e hardware móvel pendentes |
 | 21–22 · Serviços e atualização | Em desenvolvimento | SQL aditivo e verificação de versão. Migração concord_sky_profiles_v4 aplicada no Supabase após ensaio com rollback. Políticas e permissões verificadas, sem alertas do verificador de segurança. Faltam sessões reais e atualização assinada |
-| 23–24 · Distribuição | Em desenvolvimento | Web, Rust Windows, Lite e Linux compilados. APK compilado sem assinatura. Certificado público conferido no APK legado. A chave privada de atualização não está no projeto |
+| 23–24 · Distribuição | Em desenvolvimento | Prévia 3 de Windows, Lite e Linux publicada no GitHub e baixada com verificação de integridade. Render ainda em 4.0.1. APK compilado sem assinatura. Certificado público conferido no APK legado. A chave privada de atualização não está no projeto |
+
+## Orbit 4.0.2 · Prévia 3 · 19/12/2026
+
+Os [pacotes públicos](https://github.com/toinsql/orbita-grifo/releases/tag/v4.0.2-preview.3) correspondem ao commit c060294. A página de downloads no Git está em 6253d6d na branch downloads. A pasta local F:/ConcordBuild/orbit-402-p3 contém o material de teste. O script verify-downloads.mjs baixou os três pacotes e SHA256SUMS.txt e comparou tamanhos e hashes com release.json. Os quatro arquivos passaram. As assinaturas digitais de editor Windows não estão disponíveis.
+
+O teste desktop/check-packages.py comparou o conteúdo extraído via 7-Zip com os 82 arquivos do Windows completo e o executável Lite. Também verificou o conteúdo Linux, os cabeçalhos ELF x64 e as permissões. Falta executar no Linux. O teste desktop-test.mjs --public validou 33 recursos incorporados, a leitura de créditos dentro da janela, abertura a frio, cancelamento, segunda instância, restauração e entrada por convite público de uso único com câmera e microfone desligados.
+
+A primeira tentativa do teste de atualização retornou ERR_SOCKET_NOT_CONNECTED ao abrir o pacote anterior. Com a verificação da disponibilidade e a manutenção da conexão local do servidor de teste, desktop-upgrade-test.mjs abriu as duas edições completas em sequência usando o mesmo perfil temporário e a porta 43767. Preservou identidade, servidor, dados de perfil e volume. Ainda falta testar o instalador em uma conta Windows de teste e a migração automática do diretório padrão. A validação local sky-test.mjs passou em nove larguras.
+
+O teste production-test.mjs parou na versão pública 4.0.1. O Render continua exibindo o nome anterior nos dois sites. Sem acesso autenticado ao serviço neste ambiente, o deploy ainda precisa ser realizado e validado com production-test.mjs --invite. Busca no histórico de mensagens, ações avançadas de administração e sons compartilhados dependem do servidor atualizado. Android ainda depende da chave original. As pendências anotadas abaixo são históricas quando substituídas por este registro.
 
 ## Prévia 2 · 4.0.1
 

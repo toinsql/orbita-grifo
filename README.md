@@ -2,6 +2,8 @@
 
 [Aplicativo web](https://orbita-grifo.onrender.com/) · [Downloads](https://orbita-downloads.onrender.com/) · [Pacotes no GitHub](https://github.com/toinsql/orbita-grifo/releases) · [Capturas](docs/screens) · [Novidades](CHANGELOG.md) · [Estado dos testes](PROGRESS.md)
 
+A [prévia 3 do Orbit 4.0.2 para Windows, Lite e Linux](https://github.com/toinsql/orbita-grifo/releases/tag/v4.0.2-preview.3) está no GitHub. A última verificação do serviço público encontrou a versão 4.0.1. Administração avançada, busca de mensagens e envio de efeitos exigem a atualização do servidor.
+
 Use Node 24. Execute `npm ci`, `npm run build` e `npm start`. Abra http://localhost:3000 e crie um servidor ou aceite um convite. O modo P2P fica na página inicial. Para testar, pare o processo local e execute `npm test` e `npm run test:integration`. Defina CHROMIUM com o caminho do navegador em ambientes sem Edge no Windows ou Chromium em /usr/bin.
 
 ## Convites
