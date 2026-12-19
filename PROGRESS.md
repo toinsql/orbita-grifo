@@ -26,7 +26,14 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 - npm test passou nos testes de salas, mídia, bots, API e interface. A integração passou em sala, Hotel, pareamento, cinema, música e transporte Java. Dois clientes Electron trocaram áudio simulado e mensagem P2P sem WebSocket. O desktop Windows empacotado passou na abertura a frio, cancelamento, segunda instância e prévia de convite com servidor de teste. Não foi verificado o clique pelo sistema operacional após instalação. O Linux foi compilado em Windows e não executado.
 - benchmark.mjs mede o Cine Club ocioso a 1366 × 768, com três amostras de quatro segundos por versão. A mediana de tempo em tarefas passou de 20 para 16 ms e a memória do heap JavaScript subiu de 5,22 para 6,27 MiB. A amostra é pequena e não mede RAM total.
 - Em 4K sintético H.264, a recepção passou de 148 para 229 dos 240 quadros após ajuste da fila. A última execução levou 3,21 s. Não há comprovação de 120 FPS sustentados.
-- Na verificação pública durante a preparação da prévia, o servidor anterior respondeu 404 em /api/version. Recursos de servidor 4.0 dependem do deploy e da configuração dos serviços.
+
+## Verificado em produção
+
+O Render indicou live para a4409b5 no aplicativo e 08e5e66 na página de downloads. O teste `node production-test.mjs` confirmou a versão 4.0.0, o certificado no arquivo de associação, a página inicial, a tela informativa do WhatsApp e as imagens e URLs das duas páginas de downloads. O parâmetro opcional `--invite` cria um grupo isolado e um convite de uso único. O teste confirmou conexão WebSocket, prévia, destino Cine Club e HTTP 410 na segunda tentativa.
+
+[Downloads](https://orbita-downloads.onrender.com/) · [Captura](docs/screens/downloads.png) · [Aplicativo](https://orbita-grifo.onrender.com/) · [Hashes](https://github.com/toinsql/orbita-grifo/releases/download/v4.0.0-preview.1/SHA256SUMS.txt)
+
+Os arquivos públicos para Windows, Windows Lite e Linux, além de SHA256SUMS.txt, foram baixados do GitHub e conferidos com os arquivos locais usando SHA-256. O APK oferecido é o anterior, 3.2. A publicação do JSON de associação ainda requer confirmação em aparelho com o novo APK assinado.
 
 ## Retomada
 

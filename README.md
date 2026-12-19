@@ -1,6 +1,6 @@
 # Concord Sky 4.0 · Prévia
 
-[Aplicativo web](https://orbita-grifo.onrender.com/) · [Downloads no GitHub](https://github.com/toinsql/orbita-grifo/releases) · [Capturas](docs/screens) · [Novidades](CHANGELOG.md) · [Estado dos testes](PROGRESS.md)
+[Aplicativo web](https://orbita-grifo.onrender.com/) · [Downloads](https://orbita-downloads.onrender.com/) · [Pacotes no GitHub](https://github.com/toinsql/orbita-grifo/releases) · [Capturas](docs/screens) · [Novidades](CHANGELOG.md) · [Estado dos testes](PROGRESS.md)
 
 Use Node 24. Execute `npm ci`, `npm run build` e `npm start`. Abra http://localhost:3000 e crie um servidor ou aceite um convite. O modo P2P fica na página inicial. Para testar, pare o processo local e execute `npm test` e `npm run test:integration`. Defina CHROMIUM com o caminho do navegador em ambientes sem Edge no Windows ou Chromium em /usr/bin.
 
