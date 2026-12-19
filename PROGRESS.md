@@ -6,7 +6,7 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 |---|---|---|
 | 1, 25 · Execução | Em desenvolvimento | Revisão por área neste arquivo. Lista individual local em CHECKLIST.local.md, fora do repositório público |
 | 2–4 · Interface | Testado parcialmente | Início em nove resoluções, navegação móvel, perfil, convite, sala e mensagens. Faltam navegação global, histórico, redimensionamento e paridade nativa |
-| 5 · Conta | Implementado em parte | WhatsApp Premium apenas informativo, testado. Recuperação, vínculo e exportação aguardam provedores, migração SQL e testes reais. Sincronização de perfil é manual, sem somar saldos |
+| 5 · Conta | Implementado em parte | WhatsApp Premium apenas informativo, testado. Recuperação, vínculo e exportação aguardam provedores e testes reais. Sincronização de perfil é manual, sem somar saldos |
 | 6–7 · Presença | Em desenvolvimento | Ausência, privacidade, Não perturbe e título opcional do Sky Música. Faltam jogos externos e MediaSession |
 | 8–9 · Comunidades | Testado parcialmente | DMs, sala privada e rejeição de terceiro. Permissões por canal, hierarquia completa, chamadas nativas e administração avançada pendentes |
 | 10 · Convites | Testado parcialmente | HTTP, QR, aceitação única, sala trancada, prévia web e links antigos. Android físico e associações após atualização pendentes |
@@ -16,18 +16,18 @@ Base 37845ea. O projeto continua usando os identificadores Órbita e o mesmo dom
 | 15 · Bots | Testado parcialmente | Controle, filas, playlists, identificação de live por link e busca. Player do YouTube substituído nos testes. Catálogos adicionais e letras pendentes |
 | 16–18 · Conversas | Testado parcialmente | Upload HTTP em dois blocos, enquete e DM. Falta armazenamento durável de mídia, API de GIFs, packs, soundboard licenciada e teste de voz gravada |
 | 19–20 · Configurações e desempenho | Em desenvolvimento | Teste de microfone e permissões. Medição de heap JS e decodificação sintética abaixo. RAM total, FPS sustentados e hardware móvel pendentes |
-| 21–22 · Serviços e atualização | Em desenvolvimento | SQL aditivo e verificação de versão. Falta validar Supabase, migração, sessões e atualização assinada |
+| 21–22 · Serviços e atualização | Em desenvolvimento | SQL aditivo e verificação de versão. Migração concord_sky_profiles_v4 aplicada no Supabase após ensaio com rollback. Políticas e permissões verificadas, sem alertas do verificador de segurança. Faltam sessões reais e atualização assinada |
 | 23–24 · Distribuição | Em desenvolvimento | Web, Rust Windows, Lite e Linux compilados. APK compilado sem assinatura. Certificado público conferido no APK legado. A chave privada de atualização não está no projeto |
 
 ## Evidências locais da prévia 1
 
 [Início](docs/screens/home-1366.png) · [Celular emulado](docs/screens/home-390.png) · [Chat](docs/screens/chat.png) · [Hotel](docs/screens/hotel.png) · [Cinema](docs/screens/cine.png) · [Dez ambientes](docs/screens/scenes.png)
 
-- npm test passou nos testes de salas, mídia, bots, API e interface. O desktop Windows empacotado passou na abertura a frio, cancelamento, segunda instância e prévia de convite com servidor de teste. Não foi verificado o clique pelo sistema operacional após instalação. O Linux foi compilado em Windows e não executado.
+- npm test passou nos testes de salas, mídia, bots, API e interface. A integração passou em sala, Hotel, pareamento, cinema, música e transporte Java. Dois clientes Electron trocaram áudio simulado e mensagem P2P sem WebSocket. O desktop Windows empacotado passou na abertura a frio, cancelamento, segunda instância e prévia de convite com servidor de teste. Não foi verificado o clique pelo sistema operacional após instalação. O Linux foi compilado em Windows e não executado.
 - benchmark.mjs mede o Cine Club ocioso a 1366 × 768, com três amostras de quatro segundos por versão. A mediana de tempo em tarefas passou de 20 para 16 ms e a memória do heap JavaScript subiu de 5,22 para 6,27 MiB. A amostra é pequena e não mede RAM total.
 - Em 4K sintético H.264, a recepção passou de 148 para 229 dos 240 quadros após ajuste da fila. A última execução levou 3,21 s. Não há comprovação de 120 FPS sustentados.
 - Na verificação pública durante a preparação da prévia, o servidor anterior respondeu 404 em /api/version. Recursos de servidor 4.0 dependem do deploy e da configuração dos serviços.
 
 ## Retomada
 
-Executar npm ci, npm run build, npm test e npm run test:integration. A integração Java usa phone/test e requer o SDK descrito em COMPILAR.md. Verificar o estado do Render e /api/version antes de testar os pacotes. Validar a migração em instância de teste antes da produção. Não publicar APK com outro certificado.
+Executar npm ci, npm run build, npm test e npm run test:integration. A integração Java usa phone/test e requer o SDK descrito em COMPILAR.md. Verificar o estado do Render e /api/version antes de testar os pacotes. Validar vínculo e restauração com contas de teste. Não publicar APK com outro certificado.
