@@ -2,7 +2,7 @@
 
 [Aplicativo web](https://orbita-grifo.onrender.com/) · [Downloads](https://orbita-downloads.onrender.com/) · [Pacotes no GitHub](https://github.com/toinsql/orbita-grifo/releases) · [Capturas](docs/screens) · [Novidades](CHANGELOG.md) · [Estado dos testes](PROGRESS.md)
 
-A [prévia 3 do Orbit 4.0.2 para Windows, Lite e Linux](https://github.com/toinsql/orbita-grifo/releases/tag/v4.0.2-preview.3) está no GitHub. A [versão web do Orbit](https://orbita-grifo.onrender.com/) usa o servidor 4.0.2. Os instaladores da prévia 3 antecedem os ajustes mais recentes da web.
+A [prévia 4 do Orbit 4.0.2 para Windows, Lite e Linux](https://github.com/toinsql/orbita-grifo/releases/tag/v4.0.2-preview.4) está no GitHub. A [versão web do Orbit](https://orbita-grifo.onrender.com/) usa o servidor 4.0.2. A edição completa do Windows inclui o Orbit Música. A edição Lite usa o mesmo binário da prévia 3, sem os bots.
 
 Para usar o bot de música no Windows com as salas públicas, execute [Orbit Musica.cmd](./Orbit%20Musica.cmd) no projeto. Requer Node.js 24 e Python 3.10 ou superior. O programa abre uma interface local em [127.0.0.1](http://127.0.0.1:34781/) e só escuta nesse computador. Os convidados podem entrar pelo site público. A identidade do navegador local é separada da identidade do site. O YouTube exigiu verificação de login do servidor Render no teste de reprodução. Consulte o [guia](GUIA.md) para limites.
 
