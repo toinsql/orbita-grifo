@@ -1,5 +1,7 @@
 # Orbit 4.0 · Prévia
 
+[Baixar Orbit Beta para Android 10 ou superior](https://github.com/toinsql/orbita-grifo/releases/download/android-v4.0.2-beta.1/Orbit-Beta.apk). A instalação tem dados próprios e mantém o aplicativo antigo.
+
 [Aplicativo web](https://orbita-grifo.onrender.com/) · [Downloads](https://orbita-downloads.onrender.com/) · [Pacotes no GitHub](https://github.com/toinsql/orbita-grifo/releases) · [Capturas](docs/screens) · [Novidades](CHANGELOG.md) · [Estado dos testes](PROGRESS.md)
 
 A [prévia 6 do Orbit 4.0.2 para Windows, Lite e Linux](https://github.com/toinsql/orbita-grifo/releases/tag/v4.0.2-preview.6) está no GitHub. A [versão web do Orbit](https://orbita-grifo.onrender.com/) usa o servidor 4.0.2. A edição completa do Windows inclui o Orbit Música. A edição Lite usa o mesmo binário da prévia 3, sem os bots.
@@ -29,9 +31,9 @@ A captura de tela e o áudio de abas dependem do navegador. Para transmitir, pre
 
 ## Distribuição
 
-Consulte COMPILAR.md para os builds. No Linux use `sh protocol.sh install` após extrair o pacote no local definitivo e `sh protocol.sh remove` antes de apagar a pasta. No Windows a associação é do instalador completo. A versão web e o desktop não abrem microfone ou câmera ao aceitar convite. O Android usa o pacote app.vercel.orbitagrifo.mobile. O arquivo public/orbita.apk é o auxiliar legado para projeção de tela e não atualiza o aplicativo principal.
+Consulte COMPILAR.md para os builds. No Linux use `sh protocol.sh install` após extrair o pacote no local definitivo e `sh protocol.sh remove` antes de apagar a pasta. No Windows a associação é do instalador completo. A versão web e o desktop não abrem microfone ou câmera ao aceitar convite. O Android Beta usa app.vercel.orbitagrifo.mobile.beta e o app anterior usa app.vercel.orbitagrifo.mobile. O arquivo public/orbita.apk é o auxiliar legado para projeção de tela e não atualiza o aplicativo principal.
 
-O endpoint /.well-known/assetlinks.json usa o SHA-256 do certificado de um APK legado do pacote principal. Verifique novamente o certificado com apksigner antes de publicar uma atualização. Não inclua a chave privada no Git.
+O endpoint /.well-known/assetlinks.json associa os certificados públicos do pacote original e do Orbit Beta. Verifique novamente o certificado com apksigner antes de publicar uma atualização. Não inclua a chave privada no Git.
 
 ## Mídia do Orbit
 

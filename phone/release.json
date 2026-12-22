@@ -1,0 +1,17 @@
+{
+  "assets": [
+    {
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/android-v4.0.2-beta.1/Orbit-Beta.apk",
+      "digest": "sha256:84ab4ee418a599eee0388da71dd053411443697c0559c290fad4dab6bad3ffc2",
+      "name": "Orbit-Beta.apk",
+      "size": 9162036
+    },
+    {
+      "browser_download_url": "https://github.com/toinsql/orbita-grifo/releases/download/android-v4.0.2-beta.1/SHA256SUMS.txt",
+      "digest": "sha256:1ae27992288e529ada5a83e73063903bc327b33e3424c4430dab0ee4f6a2bd0f",
+      "name": "SHA256SUMS.txt",
+      "size": 82
+    }
+  ],
+  "tag_name": "android-v4.0.2-beta.1"
+}

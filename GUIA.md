@@ -8,7 +8,7 @@ No computador, visite **Orbit Hotel** pela barra lateral sem encerrar a chamada.
 
 Acesse **Perfil** na página inicial para a conta. A sincronização de identidade depende da configuração do Supabase. Não apague os dados locais antes de verificar o vínculo. Para as configurações de áudio, use a engrenagem do servidor.
 
-O APK auxiliar de compartilhamento não é o aplicativo Android. Esta prévia não inclui atualização Android assinada.
+No Android 10 ou superior, baixe o **Orbit Beta** na [página de downloads](https://orbita-downloads.onrender.com/#android). O beta tem perfil e dados locais próprios. O aplicativo anterior pode continuar instalado. Entre pelo convite da sala e toque em **Chat** e **+** para escolher uma foto, conferir a prévia e adicionar uma legenda. O Orbit Tela é o auxiliar de compartilhamento para quem usa o navegador.
 
 ## Referência das versões anteriores
 

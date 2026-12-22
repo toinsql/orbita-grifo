@@ -13,7 +13,15 @@ assert.equal(
   (await json("/api/version")).version,
   JSON.parse(readFileSync("package.json", "utf8")).version,
 );
-const [{ target }] = await json("/.well-known/assetlinks.json");
+const android = JSON.parse(readFileSync("phone/release.json", "utf8"));
+const targets = await json("/.well-known/assetlinks.json");
+const [{ target }] = targets;
+assert.deepEqual(
+  targets.find(
+    (t) => t.target.package_name === "app.vercel.orbitagrifo.mobile.beta",
+  )?.target.sha256_cert_fingerprints,
+  [readFileSync("phone/beta-cert.sha256", "utf8").trim()],
+);
 assert.equal(target.package_name, "app.vercel.orbitagrifo.mobile");
 assert.equal(
   target.sha256_cert_fingerprints[0],
@@ -42,7 +50,29 @@ try {
     .waitFor();
   await click("Voltar às opções de login");
   console.log("Home and WhatsApp notice OK");
+  const mobile = await browser.newPage({
+    viewport: { width: 360, height: 800 },
+    isMobile: true,
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 15) Chrome/131.0.0.0 Mobile Safari/537.36",
+  });
   for (const url of [web + "/downloads", downloads]) {
+    await mobile.goto(url);
+    const apk = android.assets.find((f) => f.name === "Orbit-Beta.apk");
+    assert.equal(
+      await mobile.locator("article.best#android a").getAttribute("href"),
+      apk.browser_download_url,
+    );
+    assert.equal(
+      await mobile.locator("#android code").textContent(),
+      apk.digest.slice(7),
+    );
+    assert.ok(
+      await mobile.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    console.log(url, "Android recommendation and hash OK");
     await page.goto(url);
     await page.getByText("Escolha sua versão").waitFor();
     for (const f of release.assets)
