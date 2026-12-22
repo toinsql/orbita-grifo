@@ -47,6 +47,7 @@ public class Main extends Activity implements RoomLink.Listener {
   TextView title, status, tip;
   EditText draft;
   ImageButton mic, cam, cast, messages;
+  final ChatMedia chatMedia = new ChatMedia(this);
   final int[] colors = {0xffbba0ff, 0xffffad73, 0xff9ce192, 0xffffa7c7, 0xff84dbff, 0xffffe68a};
 
   int dp(int n) {
@@ -262,6 +263,12 @@ public class Main extends Activity implements RoomLink.Listener {
     add(chatPanel, scroll, -1, 0, 1, 0);
     LinearLayout compose = line(false);
     add(chatPanel, compose, -1, 50, 0, 0);
+    TextView photo = txt("+", 27, accent);
+    photo.setContentDescription("Enviar foto");
+    photo.setGravity(Gravity.CENTER);
+    photo.setBackground(bg(base, 15));
+    photo.setOnClickListener(v -> chatMedia.pick());
+    add(compose, photo, 44, 44, 0, 1);
     draft = field("Enviar mensagem…", 400);
     draft.setImeOptions(EditorInfo.IME_ACTION_SEND);
     draft.setOnEditorActionListener(
@@ -311,7 +318,9 @@ public class Main extends Activity implements RoomLink.Listener {
           txt(m.optString("name"), 13, colors[Math.max(0, Math.min(5, m.optInt("avatar")))]);
       who.setTypeface(Typeface.DEFAULT_BOLD);
       add(feed, who, -1, -2, 0, 2);
-      add(feed, txt(m.optString("text"), 15, Color.WHITE), -1, -2, 0, 2);
+      if (!m.optString("text").isEmpty())
+        add(feed, txt(m.optString("text"), 15, Color.WHITE), -1, -2, 0, 2);
+      if (m.has("file")) chatMedia.row(m.optJSONObject("file"));
     }
     scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
   }
@@ -528,6 +537,7 @@ public class Main extends Activity implements RoomLink.Listener {
   void state(JSONObject r) {
     boolean changed = room == null || !r.optString("id").equals(room.optString("id"));
     if (changed) {
+      chatMedia.reset();
       deck.reset();
       cue(1);
       if (sleeping) link.emit("receiveVideo", false);
@@ -567,7 +577,8 @@ public class Main extends Activity implements RoomLink.Listener {
       long time = msg.optLong("time");
       if (!changed && time != last) {
         cue(3);
-        scene.bubble(msg.optString("id"), msg.optString("text"));
+        String text = msg.optString("text");
+        scene.bubble(msg.optString("id"), text.isEmpty() && msg.has("file") ? "Anexo" : text);
         if (!chatOpen) messages.setBackground(bg(0xff79d4ff, 15));
       }
       if (chatOpen && (changed || time != last)) refreshChat();
@@ -780,6 +791,10 @@ public class Main extends Activity implements RoomLink.Listener {
   @Override
   protected void onActivityResult(int code, int result, Intent data) {
     super.onActivityResult(code, result, data);
+    if (code == ChatMedia.PICK) {
+      if (result == RESULT_OK && data != null) chatMedia.prepare(data.getData());
+      return;
+    }
     if (code == 45) {
       if (result != RESULT_OK || data == null || data.getData() == null) return;
       try {
@@ -1477,6 +1492,7 @@ public class Main extends Activity implements RoomLink.Listener {
   }
 
   void reset() {
+    chatMedia.reset();
     background = false;
     deck.reset();
     if (threadDialog != null) threadDialog.dismiss();
@@ -1561,6 +1577,7 @@ public class Main extends Activity implements RoomLink.Listener {
     }
     if (link != null) link.close();
     reset();
+    chatMedia.worker.shutdownNow();
     main.removeCallbacksAndMessages(null);
     http.dispatcher().executorService().shutdown();
     super.onDestroy();

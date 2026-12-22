@@ -48,6 +48,7 @@ final class RoomView extends View {
     pen.setColor(color);
     pen.setTypeface(Typeface.DEFAULT_BOLD);
     pen.setTextSize(size);
+    if (max <= size) return;
     if (pen.measureText(s) > max)
       s = s.substring(0, pen.breakText(s, true, max - size, null)) + "…";
     c.drawText(s, x, y - (pen.ascent() + pen.descent()) / 2, pen);
@@ -65,6 +66,63 @@ final class RoomView extends View {
           new RectF(r.centerX() - dx, r.centerY() - dy, r.centerX() + dx, r.centerY() + dy),
           pixel);
     }
+  }
+
+  void participant(Canvas c, RectF tile, String id, JSONObject p, Bitmap photo) {
+    boolean camera = p.optBoolean("cam") && faces.get(id) != null;
+    boolean mic = p.optBoolean("mic");
+    boolean talking = mic && a.sound.talking(id);
+    float x = tile.centerX(), y = tile.centerY();
+    float size = Math.min(a.dp(13), Math.min(tile.height() / 5, tile.width() / 6));
+    float radius = Math.min(a.dp(15), tile.height() * .12f);
+    int saved = c.save();
+    Path cut = new Path();
+    cut.addRoundRect(tile, radius, radius, Path.Direction.CW);
+    c.clipPath(cut);
+    c.drawColor(0xff232431);
+    if (camera) {
+      float scale = Math.max(tile.width() / photo.getWidth(), tile.height() / photo.getHeight());
+      float fit = Math.min(tile.width() / photo.getWidth(), tile.height() / photo.getHeight());
+      if (scale > fit * 1.65f) scale = fit;
+      float dx = scale * photo.getWidth() / 2, dy = scale * photo.getHeight() / 2;
+      pen.setFilterBitmap(true);
+      c.drawBitmap(photo, null, new RectF(x-dx,y-dy,x+dx,y+dy),pen);
+    } else {
+      float r = Math.min(a.dp(52), Math.min(tile.width() * .31f, (tile.height()-size*2)*.38f));
+      y -= size * .6f;
+      int face = c.save();
+      Path circle = new Path();
+      circle.addCircle(x,y,r,Path.Direction.CW);
+      c.clipPath(circle);
+      c.drawColor(0xff393d51);
+      RectF target = new RectF(x-r,y-r,x+r,y+r);
+      if (photo != null) pic(c, photo, target, true);
+      else {
+        int l = (p.optInt("avatar")*8+4)*48;
+        int t = (p.optInt("hat")*6+p.optInt("shirt"))*80;
+        c.drawBitmap(a.asset("people"),new Rect(l,t,l+48,t+48),target,pixel);
+      }
+      c.restoreToCount(face);
+    }
+    String name = id.equals(a.myId()) ? "Você" : p.optString("name");
+    pen.setTextSize(size);
+    pen.setTypeface(Typeface.DEFAULT_BOLD);
+    float width = Math.min(tile.width() - size, pen.measureText(name) + 3*size);
+    RectF badge = new RectF(tile.left+size*.5f,tile.bottom-2.5f*size,
+        tile.left+size*.5f+width,tile.bottom-size*.5f);
+    box(c, badge, size*.72f, 0xdb10111b);
+    pic(c, a.asset(mic ? "Mic" : "MicOff"),
+        new RectF(badge.left+.4f*size,badge.top+.4f*size,badge.left+1.6f*size,badge.bottom-.4f*size),true);
+    label(c,name,badge.centerX()+size*.7f,badge.centerY(),size,Color.WHITE,width-2.2f*size);
+    if (talking) {
+      pen.setStyle(Paint.Style.STROKE);
+      pen.setStrokeWidth(a.dp(5));
+      pen.setColor(a.accent);
+      c.drawRoundRect(tile,radius,radius,pen);
+      pen.setStyle(Paint.Style.FILL);
+      postInvalidateDelayed(325);
+    }
+    c.restoreToCount(saved);
   }
 
   void bubble(String who, String msg) {
@@ -108,8 +166,9 @@ final class RoomView extends View {
       float left = ox + t.optInt(0) * k * mul, top = oy + t.optInt(1) * k * mul;
       tv.set(left, top, left + t.optInt(2) * k * mul, top + t.optInt(3) * k * mul);
     } else {
-      c.drawColor(0xff211e32);
+      c.drawColor(hotel ? 0xff211e32 : a.base);
       if (type.isEmpty()) tv.setEmpty();
+      else if (!hotel) tv.set(0,0,w,Math.min(h*.66f,w*9/16));
       else tv.set(w * .08f, 0, w * .92f, h * .28f);
       if (hotel) {
         c.drawBitmap(a.asset("skyloft"),null,new RectF(ox,oy,w-ox,h-oy),pen);
@@ -185,17 +244,21 @@ final class RoomView extends View {
         dy = dx * .7f;
       } else {
         if (p == null) continue;
-        int cols = a.people.length() < 9 ? 2 : 3, rows = (a.people.length() + cols - 1) / cols;
-        float top = tv.isEmpty() ? 0 : tv.bottom, step = (h - top) / rows;
-        x = w * (n % cols + .5f) / cols;
-        y = top + step * (n / cols + .67f);
-        dx = Math.min(w / cols * .42f, step * .4f);
-        dy = dx * .7f;
+        int total = a.people.length();
+        float top = tv.isEmpty() ? 0 : tv.bottom + a.dp(6), available = h - top;
+        int cols = Math.min(total, Math.max(1, (int)Math.round(Math.sqrt(total*w/available))));
+        if (total == 2) cols = available > w ? 1 : 2;
+        int rows = (total + cols - 1) / cols;
+        float step = available / rows, cell = w / cols;
+        float offset = n / cols == rows - 1 ? (cols - (total - (rows-1)*cols))*cell/2 : 0;
+        x = offset + (n % cols + .5f)*cell;
+        y = top + (n / cols + .5f)*step;
+        dx = cell / 2 - Math.min(cell*.05f, a.dp(3));
+        dy = step / 2 - Math.min(step*.05f, a.dp(3));
+        chairs[i].set(x-dx,y-dy,x+dx,y+dy);
         n++;
-        dir = 4;
-        box(c, new RectF(x - dx, y - dy * 2, x + dx, y + dy), a.dp(10), 0xff393447);
       }
-      chairs[i].set(x - dx, y - dy, x + dx, y + dy * 1.5f);
+      if (painted || hotel) chairs[i].set(x - dx, y - dy, x + dx, y + dy * 1.5f);
       if (p == null) continue;
       Bitmap photo = p.optBoolean("cam") ? faces.get(id) : null;
       String data = p.optString("photo");
@@ -214,6 +277,10 @@ final class RoomView extends View {
           }
       }
       if (photo == null && !hotel) photo = photos.get(id);
+      if (!painted && !hotel) {
+        participant(c,chairs[i],id,p,photo);
+        continue;
+      }
       if (photo != null)
         pic(c, photo, new RectF(x - dx * .7f, y - 1.4f * dx, x + dx * .7f, y), true);
       else {
@@ -228,7 +295,7 @@ final class RoomView extends View {
       }
       boolean self = id.equals(a.myId());
       float size = Math.min(a.dp(12), dx * .51f);
-      box(c, new RectF(x - dx, y, x + dx, y + size * 1.7f), size, self ? 0xff8758ec : 0xe3201630);
+      box(c, new RectF(x - dx, y, x + dx, y + size * 1.7f), size, self ? 0xff14618a : 0xe3201630);
       label(
           c, self ? "Você" : p.optString("name"), x, y + size * .85f, size, Color.WHITE, dx * 1.9f);
     }
@@ -236,7 +303,7 @@ final class RoomView extends View {
       String text = bubbles.get(seats[i]);
       if (text == null || chairs[i].isEmpty()) continue;
       float t = Math.min(a.dp(13), w * .034f), dx = .22f * w;
-      float x = Math.max(dx, Math.min(w - dx, chairs[i].centerX())), y = chairs[i].top - 2.4f * t;
+      float x = Math.max(dx, Math.min(w - dx, chairs[i].centerX())), y = Math.max(t * 1.5f, chairs[i].top - 2.4f * t);
       box(c, new RectF(x - dx, y - t, x + dx, y + t), t, Color.WHITE);
       label(c, text, x, y, t, 0xff251940, dx * 2 - t);
     }

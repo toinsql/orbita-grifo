@@ -19,6 +19,48 @@ try {
   const origin = process.env.URL || "http://localhost:3195";
   const endpoint = new URL("/api/room?EIO=4&transport=websocket", origin);
   endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
+  await page.addInitScript(() => {
+    const ctx = new AudioContext({ sampleRate: 48000 });
+    const capture = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
+    const signal = async (freq) => {
+      await ctx.resume();
+      const osc = ctx.createOscillator(),
+        gain = ctx.createGain(),
+        out = ctx.createMediaStreamDestination();
+      osc.frequency.value = freq;
+      gain.gain.value = 0.1;
+      osc.connect(gain).connect(out);
+      osc.start();
+      return out.stream;
+    };
+    navigator.mediaDevices.getUserMedia = (options) =>
+      options.audio ? signal(440) : capture(options);
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      const stream = await capture({ video: true });
+      stream.addTrack((await signal(880)).getAudioTracks()[0]);
+      return stream;
+    };
+    window.checkAudio = () => {
+      const el = [...document.querySelectorAll("audio")].find(
+        (a) => a.srcObject && !a.paused && !a.muted,
+      );
+      if (!el) return false;
+      if (!window.meter) {
+        window.meter = ctx.createAnalyser();
+        window.meter.fftSize = 4096;
+        ctx.createMediaStreamSource(el.srcObject).connect(window.meter);
+      }
+      const bins = new Float32Array(window.meter.frequencyBinCount);
+      window.meter.getFloatFrequencyData(bins);
+      const peak = Math.max(...bins);
+      return (
+        peak > -55 &&
+        Math.abs((bins.indexOf(peak) * ctx.sampleRate) / 4096 - 611) < 25
+      );
+    };
+  });
   await page.goto(origin + "/?grupo=" + crypto.randomUUID());
   await page.locator(".lobby").getByText("Cine Club").click();
   await page.waitForSelector(".me");
@@ -37,6 +79,7 @@ try {
       group,
       endpoint.href,
       "phone/out/check.jpg",
+      origin + "/",
     ],
     { stdio: "inherit" },
   );
@@ -49,9 +92,10 @@ try {
   await page.waitForFunction(
     () =>
       document.querySelector(".chair:last-child video")?.videoWidth > 0 &&
-      document.querySelector("audio")?.currentTime > 0,
+      window.checkAudio() &&
+      document.querySelector('.sky-file img[alt="foto.jpg"]')?.naturalWidth > 0,
   );
-  console.log("PC received Android audio and camera");
+  console.log("PC received Android 611 Hz, camera and decoded chat photo");
   await page.locator(".hero button").last().click();
   assert.equal((await finished)[0], 0);
 } finally {

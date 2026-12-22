@@ -16,8 +16,23 @@ final class Sound {
   private AcousticEchoCanceler echo;
   private boolean speaker = true, used;
 
-  Sound(Context c) {
+  private final Map<String,VoiceActivity> levels = new ConcurrentHashMap<>();
+  private final Main activity;
+  private final Runnable redraw;
+
+  Sound(Main c) {
+    activity = c;
+    redraw = () -> { if (activity.scene != null) activity.scene.invalidate(); };
     manager = c.getSystemService(AudioManager.class);
+  }
+
+  private void measure(String id, byte[] pcm) {
+    VoiceActivity voice = levels.computeIfAbsent(id, k -> new VoiceActivity());
+    if (voice.sample(pcm, android.os.SystemClock.elapsedRealtime())) activity.main.post(redraw);
+  }
+  boolean talking(String id) {
+    VoiceActivity voice = levels.get(id + "/0");
+    return voice != null && android.os.SystemClock.elapsedRealtime() < voice.until;
   }
 
   void route(boolean speaker) {
@@ -84,7 +99,10 @@ final class Sound {
                       if (n <= 0) throw new IllegalStateException();
                       size += n;
                     }
-                    if (input == record) link.sendMedia(0, block);
+                    if (input == record) {
+                      measure(link.id + "/0", block);
+                      link.sendMedia(0, block);
+                    }
                   }
                 } catch (RuntimeException e) {
                   if (input == record) failed.run();
@@ -167,7 +185,9 @@ final class Sound {
   final Map<String, Integer> volumes = new ConcurrentHashMap<>();
 
   synchronized void receive(String id, byte[] pcm) {
-    if (muted || pcm.length != 4096) return;
+    if (pcm.length != 4096) return;
+    if (id.endsWith("/0")) measure(id, pcm);
+    if (muted) return;
     Channel ch = streams.get(id);
     if (ch == null || ch.closed) {
       if (!used) route(speaker);
@@ -191,6 +211,7 @@ final class Sound {
   }
 
   synchronized void keep(Set<String> ids) {
+    levels.keySet().retainAll(ids);
     Iterator<Map.Entry<String, Channel>> iter = streams.entrySet().iterator();
     while (iter.hasNext()) {
       Map.Entry<String, Channel> e = iter.next();

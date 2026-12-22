@@ -12,6 +12,7 @@ public class Peer implements RoomLink.Listener {
   volatile boolean ready, received, seat, joined;
   final boolean[] media = new boolean[4];
   volatile String group;
+  volatile boolean photo, voice, screenSound;
 
   public void disconnected(RoomLink l) {
     System.err.println("DISCONNECTED");
@@ -37,6 +38,17 @@ public class Peer implements RoomLink.Listener {
   }
 
   public synchronized void frame(RoomLink link, String id, int slot, byte[] buf) {
+    if ((slot == 0 || slot == 3) && buf.length == 4096) {
+      int crossings = 0, peak = 0;
+      for (int i = 2; i < buf.length; i += 2) {
+        int value = (short)((buf[i] & 255) | buf[i+1] << 8);
+        peak = Math.max(peak, Math.abs(value));
+        if (buf[i-1] < 0 && value >= 0) crossings++;
+      }
+      double hz = crossings * 48000.0 / 2048;
+      if (peak > 500 && slot == 0 && Math.abs(hz - 440) < 25) voice = true;
+      if (peak > 500 && slot == 3 && Math.abs(hz - 880) < 25) screenSound = true;
+    }
     if (!media[slot]
         && (slot == 0 ? buf.length == 4096 : buf.length > 2 && buf[0] == -1 && buf[1] == -40)) {
       media[slot] = true;
@@ -56,13 +68,18 @@ public class Peer implements RoomLink.Listener {
       pcm[2 * i] = (byte) v;
       pcm[2 * i + 1] = (byte) (v >> 8);
     }
-    for (int i = 0; i < 650 && !l.done; i++) {
+    for (int i = 0; i < 1100 && !l.done; i++) {
       if (p.ready) {
+        if (!p.photo && p.received) {
+          ChatImage.upload(client, args[3], l, "cine", "Foto do Android", jpeg, () -> !l.done,
+              percent -> System.out.println("Android upload " + percent + "%"));
+          p.photo = true;
+        }
         l.sendMedia(0, pcm);
         if (i % 4 == 0) l.sendMedia(1, jpeg);
         synchronized (p) {
-          if (p.seat && p.received && p.media[0] && p.media[1] && p.media[2]) {
-            System.out.println("Native transport OK");
+          if (p.photo && p.voice && p.screenSound && p.seat && p.received && p.media[0] && p.media[1] && p.media[2]) {
+            System.out.println("Native transport OK • microphone 440 Hz and screen 880 Hz");
             System.exit(0);
           }
         }

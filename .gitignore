@@ -3,6 +3,8 @@ dist/
 .vercel/
 .env*
 *.jks
+*.p12
+*.dpapi
 *.keystore
 *.idsig
 *.log

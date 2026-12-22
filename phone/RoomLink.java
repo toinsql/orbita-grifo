@@ -49,6 +49,30 @@ final class RoomLink extends WebSocketListener {
     socket.send("42" + array.toString());
   }
 
+  private final java.util.concurrent.ConcurrentMap<Integer, java.util.concurrent.CompletableFuture<Object>>
+      replies = new java.util.concurrent.ConcurrentHashMap<>();
+  private int requestId;
+
+  // Called from a worker, never the WebSocket reader or Android UI thread.
+  Object request(String event, JSONObject body) throws Exception {
+    java.util.concurrent.CompletableFuture<Object> reply = new java.util.concurrent.CompletableFuture<>();
+    final int number;
+    synchronized (this) {
+      if (done || id.isEmpty() || socket == null) throw new java.io.IOException();
+      number = ++requestId;
+      replies.put(number, reply);
+      if (!socket.send("42" + number + new JSONArray().put(event).put(body))) {
+        replies.remove(number);
+        throw new java.io.IOException();
+      }
+    }
+    try {
+      return reply.get(12, java.util.concurrent.TimeUnit.SECONDS);
+    } finally {
+      replies.remove(number);
+    }
+  }
+
   synchronized void sendMedia(int slot, byte[] bytes) {
     String[] audience = targets;
     if (done
@@ -97,6 +121,16 @@ final class RoomLink extends WebSocketListener {
         attachment = "frame".equals(a.optString(0)) ? a.optJSONObject(1) : null;
         return;
       }
+      if (msg.startsWith("43")) {
+        int split = msg.indexOf('[');
+        if (split < 3 || split > 11) return;
+        try {
+          java.util.concurrent.CompletableFuture<Object> reply =
+              replies.get(Integer.parseInt(msg.substring(2, split)));
+          if (reply != null) reply.complete(new JSONArray(msg.substring(split)).opt(0));
+        } catch (NumberFormatException ignored) {}
+        return;
+      }
       if (msg.startsWith("42")) {
         JSONArray a = new JSONArray(msg.substring(2));
         String name = a.getString(0);
@@ -132,6 +166,9 @@ final class RoomLink extends WebSocketListener {
 
   synchronized void close() {
     done = true;
+    for (java.util.concurrent.CompletableFuture<Object> reply : replies.values())
+      reply.cancel(false);
+    replies.clear();
     targets = new String[0];
     if (socket != null) socket.cancel();
   }

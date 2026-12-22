@@ -1,6 +1,13 @@
 const { randomBytes } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const storage = require("./persistence.cjs");
+const betaTarget = {
+  namespace: "android_app",
+  package_name: require("./phone/beta.json").package,
+  sha256_cert_fingerprints: [
+    readFileSync(require.resolve("./phone/beta-cert.sha256"), "utf8").trim(),
+  ],
+};
 const routes = "/:kind/:code";
 const kinds = new Set([
   "invite",
@@ -246,6 +253,10 @@ function install(app, resolve, grant) {
             "D2:69:D1:F3:80:9F:1E:B8:A1:73:5C:0C:F8:53:6F:63:EB:0D:9E:07:09:4A:CE:90:44:60:7C:55:49:33:C4:99",
           ],
         },
+      },
+      {
+        relation: ["delegate_permission/common.handle_all_urls"],
+        target: betaTarget,
       },
     ]),
   );
