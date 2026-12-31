@@ -89,6 +89,7 @@ try {
     window.sounds().some((f) => Math.abs(440 - f) < 20),
   );
   await host.locator(".controls button").nth(2).click();
+  await host.getByText("Escolher tela ou janela").click();
   await guest.waitForFunction(() =>
     [440, 880].every((hz) =>
       window.sounds().some((f) => Math.abs(hz - f) < 20),

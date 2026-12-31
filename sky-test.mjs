@@ -155,8 +155,8 @@ try {
     await page.goto(root + "/downloads");
     await page.getByRole("heading", { name: "Escolha sua versão" }).waitFor();
     assert.equal(await page.locator("h1").innerText(), "Orbit");
-    assert.equal(await page.locator("article a").count(), 3);
-    assert.equal(await page.locator("article code").count(), 3);
+    assert.equal(await page.locator("article a").count(), 4);
+    assert.equal(await page.locator("article code").count(), 4);
     for (const width of [320, 1366]) {
       await page.setViewportSize({ width, height: 768 });
       assert(

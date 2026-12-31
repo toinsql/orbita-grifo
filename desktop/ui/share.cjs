@@ -51,7 +51,10 @@ exports.setup = (win, local) => {
     e.senderFrame === win.webContents.mainFrame &&
     local(e.senderFrame.url);
   ipcMain.on("share:end", (e) => {
-    if (valid(e)) stop();
+    if (valid(e)) {
+      stop();
+      if (process.platform === "win32" && !selected) win.setContentProtection(false);
+    }
   });
   ipcMain.on("share:start", (e) => {
     if (!valid(e) || !selected) return;

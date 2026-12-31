@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { MonitorUp, Link2 } from "lucide-react";
-import { parseInvite, accelerated, profiles } from "./clients";
+import { desktop, parseInvite, accelerated, profiles } from "./clients";
 import { shareInfo } from "./call";
 export function Join({ toast }) {
   const [value, V] = useState("");
@@ -35,7 +35,7 @@ export function Join({ toast }) {
 }
 export function Quality({ start }) {
   const [q, Q] = useState(
-    profiles[localStorage.quality] ? Number(localStorage.quality) : 2,
+    profiles[localStorage.quality] ? Number(localStorage.quality) : desktop ? 2 : 1,
   );
   const [native, N] = useState(false);
   const supports =
@@ -44,7 +44,8 @@ export function Quality({ start }) {
     <>
       <p>
         Escolha o limite de captura. O envio se ajusta à tela, à placa de vídeo
-        e à conexão de cada participante.
+        e à conexão de cada participante. Para ocultar outros apps, compartilhe
+        apenas uma janela ou aba. A tela inteira pode mostrar a chamada e notificações.
       </p>
       <div className="quality">
         {profiles.map(([w, h, f], i) => (
@@ -58,11 +59,11 @@ export function Quality({ start }) {
             }}
           >
             <strong>{h === 2160 ? "4K" : h + "p"}</strong>
-            <small>{f} fps</small>
+            <small>{f} fps · {profiles[i][3]} Mbps</small>
           </button>
         ))}
       </div>
-      {q === 5 &&
+      {desktop && q === 5 &&
         (supports ? (
           <label className="native">
             <input
@@ -106,13 +107,13 @@ export function SharePicker() {
   const [options, setOptions] = useState(null);
   const [source, select] = useState(null);
   const [include, choose] = useState([]);
-  const [audio, sound] = useState(false);
+  const [exclude, setExclude] = useState(false);
+  const included = exclude
+    ? options?.apps.filter((a) => !include.includes(a.key)).map((a) => a.key) || []
+    : include;
   function finish(id) {
-    if (id) window.orbitaIncluded = include.length > 0 && !audio;
-    window.orbitaDesktop.select(
-      id,
-      audio && id?.startsWith("screen:") ? true : { include },
-    );
+    if (id) window.orbitaIncluded = included.length > 0;
+    window.orbitaDesktop.select(id, { include: included });
     setOptions(null);
   }
   useEffect(
@@ -120,7 +121,7 @@ export function SharePicker() {
       window.orbitaDesktop?.onSources((data) => {
         setOptions(data);
         select(null);
-        sound(false);
+        setExclude(false);
         choose([]);
       }),
     [],
@@ -155,7 +156,8 @@ export function SharePicker() {
               aria-pressed={item.id === source}
               onClick={() => {
                 select(item.id);
-                sound(false);
+                setExclude(false);
+                choose([]);
               }}
             >
               {item.thumbnail ? (
@@ -167,33 +169,30 @@ export function SharePicker() {
             </button>
           ))}
         </div>
-        {options.canAudio && source?.startsWith("screen:") && (
-          <label className="native">
-            <input
-              type="checkbox"
-              checked={audio}
-              onChange={(e) => {
-                sound(e.target.checked);
-                choose([]);
-              }}
-            />
-            Incluir áudio do computador, inclusive outras chamadas
-          </label>
-        )}
-        {!audio && options.apps?.length > 0 && (
+        <p>
+          O áudio do Orbit fica de fora. Para excluir outros apps da imagem,
+          escolha só a janela que deseja mostrar.
+        </p>
+        {options.apps?.length > 0 && (
           <details>
-            <summary>
-              Áudio por aplicativo · {include.length} selecionados
-            </summary>
+            <summary>Áudio por aplicativo · {included.length} de 8</summary>
+            <label className="native">
+              <input type="checkbox" checked={exclude} onChange={(e) => {
+                setExclude(e.target.checked);
+                choose([]);
+              }} />
+              Marcar apps para excluir do áudio
+            </label>
             <p>
-              Somente os processos marcados e seus subprocessos serão ouvidos.
-              Até 8 apps. Todas as abas do mesmo processo podem entrar.
+              {exclude ? "Os apps listados e não marcados serão ouvidos." :
+                "Só os apps marcados serão ouvidos."} Inclui subprocessos e abas.
+              {included.length > 8 && " Exclua mais apps até restarem no máximo 8."}
             </p>
             {options.apps.map((a) => (
               <label className="native" key={a.key}>
                 <input
                   type="checkbox"
-                  disabled={!include.includes(a.key) && include.length >= 8}
+                  disabled={!exclude && !include.includes(a.key) && include.length >= 8}
                   checked={include.includes(a.key)}
                   onChange={(e) =>
                     choose(
@@ -212,7 +211,7 @@ export function SharePicker() {
           <button onClick={() => finish(null)}>Cancelar</button>
           <button
             className="primary"
-            disabled={!source}
+            disabled={!source || included.length > 8}
             onClick={() => finish(source)}
           >
             <MonitorUp />

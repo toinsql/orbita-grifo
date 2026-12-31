@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { tuneScreen } from "./call";
 import { desktop, constraints, profiles } from "./clients";
 import { SharePicker } from "./ClientTools";
 import { startDesktopAudio } from "./Mixer";
@@ -85,6 +86,7 @@ function Direct({ back }) {
     tracks = useRef([]);
   const append = (t) => L((old) => [...old.slice(-39), t]);
   function cleanup() {
+    if (tracks.current[2]) window.orbitaDesktop?.end?.();
     peer.current?.close();
     peer.current = null;
     for (const t of tracks.current) {
@@ -187,7 +189,12 @@ function Direct({ back }) {
   }
   async function replace(i, t) {
     const prev = tracks.current[i];
-    await peer.current.getTransceivers()[i].sender.replaceTrack(t);
+    const sender = peer.current.getTransceivers()[i].sender;
+    await sender.replaceTrack(t);
+    if (i === 2 && t) {
+      t.contentHint = "motion";
+      await tuneScreen(sender, quality);
+    }
     prev?.dispose?.();
     prev?.stop();
     tracks.current[i] = t;
@@ -275,7 +282,7 @@ function Direct({ back }) {
           <select value={quality} onChange={(e) => Q(+e.target.value)}>
             {profiles.map(([w, h, f], i) => (
               <option key={i} value={i}>
-                {h}p · {f} fps
+                {h}p · {f} fps · {profiles[i][3]} Mbps
               </option>
             ))}
           </select>

@@ -20,13 +20,19 @@ public class Cast extends Service {
   WebSocket socket;
   OkHttpClient client=new OkHttpClient();
   volatile boolean paired,done;
-  long last;
+  long nextFrame;
+  int maxEdge, bitsPerMs, jpegQuality = 78;
+  ResultReceiver stopped;
   public IBinder onBind(Intent i){return null;}
   void fail(String text){
     main.post(()->{if(!done){Toast.makeText(this,text,Toast.LENGTH_LONG).show();stopSelf();}});
   }
   public int onStartCommand(Intent i,int flags,int id){
     if(i==null||i.getBooleanExtra("stop",false)||socket!=null){stopSelf();return START_NOT_STICKY;}
+    stopped=i.getParcelableExtra("stopped");
+    int profile=i.getIntExtra("profile",1);
+    maxEdge=profile==0?854:profile==2?1920:1280;
+    bitsPerMs=profile==0?1500:profile==2?7000:4000;
     String[] ticket=i.getStringExtra("ticket").split("/");
     NotificationManager nm=getSystemService(NotificationManager.class);
     nm.createNotificationChannel(new NotificationChannel("screen","Tela compartilhada",NotificationManager.IMPORTANCE_DEFAULT));
@@ -60,7 +66,7 @@ public class Cast extends Service {
     return START_NOT_STICKY;
   }
   void resize(int width,int height){
-    float factor=Math.min(1f,960f/Math.max(width,height));
+    float factor=Math.min(1f,(float)maxEdge/Math.max(width,height));
     int w=Math.max(2,Math.round(width*factor)),h=Math.max(2,Math.round(height*factor));
     int dpi=getResources().getDisplayMetrics().densityDpi;
     ImageReader old=reader;
@@ -74,16 +80,38 @@ public class Cast extends Service {
   void capture(ImageReader src){
     try(Image im=src.acquireLatestImage()){
       long now=SystemClock.elapsedRealtime();
-      if(im==null||!paired||done||socket==null||socket.queueSize()>100000||now-last<140)return;
-      last=now;
+      if(im==null||!paired||done||socket==null||now<nextFrame)return;
+      if(socket.queueSize()>64000){
+        jpegQuality=Math.max(36,jpegQuality-8);
+        nextFrame=now+120;
+        return;
+      }
       Image.Plane p=im.getPlanes()[0];
       Bitmap raw=Bitmap.createBitmap(p.getRowStride()/p.getPixelStride(),im.getHeight(),Bitmap.Config.ARGB_8888);
       raw.copyPixelsFromBuffer(p.getBuffer());
       Bitmap frame=Bitmap.createBitmap(raw,0,0,im.getWidth(),im.getHeight());
       ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-      frame.compress(Bitmap.CompressFormat.JPEG,62,bytes);
-      if(bytes.size()>148000){bytes.reset();frame.compress(Bitmap.CompressFormat.JPEG,32,bytes);}
-      if(bytes.size()<148000&&!done)socket.send("42[\"castFrame\",\""+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP)+"\"]");
+      // Keep the Base64 payload under the server limit, even for noisy scenes.
+      int quality=jpegQuality;
+      while(true){
+        bytes.reset();
+        frame.compress(Bitmap.CompressFormat.JPEG,quality,bytes);
+        if(bytes.size()<148000)break;
+        if(quality>32){quality=Math.max(32,quality-16);continue;}
+        Bitmap smaller=Bitmap.createScaledBitmap(frame,Math.max(1,frame.getWidth()/2),
+            Math.max(1,frame.getHeight()/2),true);
+        if(frame!=raw)frame.recycle();
+        frame=smaller;
+        quality=56;
+      }
+      if(!done){
+        String packet="42[\"castFrame\",\""+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP)+"\"]";
+        if(!socket.send(packet))fail("Transmissão interrompida.");
+        // The server accepts one frame every 95 ms. Pace encoded bytes, not raw pixels.
+        int interval=(packet.length()*8+bitsPerMs-1)/bitsPerMs;
+        nextFrame=SystemClock.elapsedRealtime()+Math.max(100,interval);
+        jpegQuality=Math.max(36,Math.min(84,interval>145?quality-4:quality+2));
+      }
       frame.recycle();if(raw!=frame)raw.recycle();
     }catch(RuntimeException e){if(src==reader&&!done)fail("Falha na captura da tela.");}
   }
@@ -93,6 +121,7 @@ public class Cast extends Service {
     if(socket!=null)socket.cancel();
     if(display!=null)display.release();
     if(projection!=null)projection.stop();
+    if(stopped!=null)stopped.send(0,null);
     if(reader!=null)new Handler(worker.getLooper()).post(reader::close);
     if(worker!=null)worker.quitSafely();
     client.dispatcher().executorService().shutdown();

@@ -635,7 +635,7 @@ function App() {
       socket.emit("profile", { [key]: false });
       return;
     }
-    if (i === 2 && desktop && quality === undefined)
+    if (i === 2 && !phone && navigator.mediaDevices?.getDisplayMedia && quality === undefined)
       return open("Qualidade da transmissão");
     if (i === 2 && phone && window.orbitaProjection) {
       socket.off("castCode");
@@ -645,7 +645,7 @@ function App() {
       socket.emit("castTicket");
       return;
     }
-    if (i === 2 && desktop) selectQuality(quality);
+    if (i === 2) selectQuality(quality ?? 1);
     const start = active;
     busy.current[i] = true;
     try {
@@ -655,24 +655,7 @@ function App() {
         i === 2
           ? native
             ? await nativeScreen()
-            : await navigator.mediaDevices.getDisplayMedia(
-                desktop
-                  ? constraints(quality)
-                  : {
-                      video: {
-                        width: { ideal: 1920 },
-                        height: { ideal: 1080 },
-                        frameRate: { ideal: 30 },
-                      },
-                      audio: {
-                        echoCancellation: false,
-                        noiseSuppression: false,
-                        autoGainControl: false,
-                        channelCount: 2,
-                        sampleRate: 48000,
-                      },
-                    },
-              )
+            : await navigator.mediaDevices.getDisplayMedia(constraints(quality))
           : await navigator.mediaDevices.getUserMedia(
               i
                 ? {
@@ -698,7 +681,7 @@ function App() {
         return;
       }
       const t = i ? stream.getVideoTracks()[0] : stream.getAudioTracks()[0];
-      if (i === 2 && desktop) t.contentHint = "motion";
+      if (i === 2) t.contentHint = "motion";
       setTrack(i, t);
       t.onended = () => {
         if (t === local[i]) {
@@ -1055,7 +1038,7 @@ function App() {
                     ) : (
                       <YouTube key={media.video} media={media} toast={toast} />
                     )}
-                    {desktop && local[2] && <Rate />}
+                    {local[2] && <Rate />}
                     {["screen", "android"].includes(media?.type) && (
                       <Ink key={media.owner} media={media} />
                     )}

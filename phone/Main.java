@@ -12,6 +12,7 @@ import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.*;
 import android.text.*;
+import android.text.InputFilter;
 import android.view.*;
 import android.view.inputmethod.*;
 import android.widget.*;
@@ -742,6 +743,9 @@ public class Main extends Activity implements RoomLink.Listener {
                 }));
   }
 
+  int shareProfile = 1;
+  int projectionSession;
+
   void shareScreen() {
     if (!ready() || waiting) return;
     if (myId().equals(owner())) {
@@ -750,16 +754,32 @@ public class Main extends Activity implements RoomLink.Listener {
       return;
     }
     new AlertDialog.Builder(this)
-        .setTitle("Transmitir a tela?")
-        .setMessage(
-            "Todos na sala verão a imagem transmitida pelo servidor. Não inclui áudio interno."
-                + " Oculte notificações e prefira um único aplicativo, se disponível.")
+        .setTitle("Qualidade da transmissão")
+        .setSingleChoiceItems(
+            new String[] {
+              "Economia · até 854 px · 1,5 Mbps",
+              "Equilibrada · até 1280 px · 4 Mbps",
+              "Detalhes · até 1920 px · 7 Mbps"
+            },
+            shareProfile,
+            (dialog, index) -> shareProfile = index)
         .setPositiveButton(
             "Continuar",
             (d, w) -> {
               if (ready()) {
-                waiting = true;
-                link.emit("castTicket");
+                new AlertDialog.Builder(this)
+                    .setTitle("Escolha o que mostrar")
+                    .setMessage("A janela do Orbit fica protegida. Não enviamos áudio interno. "
+                        + "Para ocultar os outros apps, escolha um único aplicativo no seletor "
+                        + "do Android, se disponível. Na tela inteira, outros apps e notificações "
+                        + "podem aparecer para todos na sala.")
+                    .setPositiveButton("Escolher tela", (dialog, button) -> {
+                      if (!ready() || waiting) return;
+                      waiting = true;
+                      link.emit("castTicket");
+                    })
+                    .setNegativeButton("Cancelar", null)
+                    .show();
               }
             })
         .setNegativeButton("Cancelar", null)
@@ -822,8 +842,23 @@ public class Main extends Activity implements RoomLink.Listener {
     }
     if (code != 23) return;
     if (result == RESULT_OK && data != null && token != null && ready()) {
-      startForegroundService(
-          new Intent(this, Cast.class).putExtra("ticket", token).putExtra("capture", data));
+      int session = ++projectionSession;
+      getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+      ResultReceiver stopped = new ResultReceiver(main) {
+        @Override protected void onReceiveResult(int code, Bundle extras) {
+          if (!destroyed && session == projectionSession)
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+      };
+      try {
+        startForegroundService(new Intent(this, Cast.class)
+            .putExtra("ticket", token).putExtra("capture", data)
+            .putExtra("profile", shareProfile).putExtra("stopped", stopped));
+      } catch (RuntimeException error) {
+        stopped.send(0, null);
+        link.emit("castCancel");
+        note("Não foi possível iniciar a transmissão.");
+      }
     } else if (link != null) link.emit("castCancel");
     token = null;
   }

@@ -79,6 +79,8 @@ try {
       ),
   );
   await a.locator(".controls button").nth(2).click();
+  await a.locator(".quality button").first().click();
+  await a.getByText("Escolher tela ou janela").click();
   await b.waitForFunction(
     () => document.querySelector(".screen video")?.videoWidth > 0,
   );

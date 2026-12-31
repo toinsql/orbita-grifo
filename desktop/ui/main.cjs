@@ -84,16 +84,15 @@ function cancel(cb) {
 }
 function finish(id, withAudio) {
   if (!pending) return;
-  const { sources, cb, timer, canAudio, apps } = pending;
+  const { sources, cb, timer, apps } = pending;
   clearTimeout(timer);
   pending = null;
   const video = sources.find((x) => x.id === id);
   if (!video) return cancel(cb);
   const settings = { video };
-  if (video) share.prepare(video, apps, withAudio);
-  if (video && withAudio === true && canAudio && id.startsWith("screen:"))
-    settings.audio = "loopback";
+  share.prepare(video, apps, withAudio);
   try {
+    if (process.platform === "win32") win.setContentProtection(true);
     cb(settings);
   } catch (error) {
     console.error(error.message);
@@ -213,11 +212,12 @@ function setup() {
     )
       return cancel(cb);
     try {
-      const sources = await desktopCapturer.getSources({
+      const ownWindow = win.getMediaSourceId().split(":")[1];
+      const sources = (await desktopCapturer.getSources({
         types: ["screen", "window"],
         thumbnailSize: { width: 320, height: 190 },
-      });
-      if (!sources.length || !win || pending) return cancel(cb);
+      })).filter((s) => !s.id.startsWith("window:" + ownWindow + ":"));
+      if (!sources.length || !win || win.isDestroyed() || pending) return cancel(cb);
       const canAudio = process.platform === "win32" && req.audioRequested;
       const previews = sources.map((s) => ({
         id: s.id,

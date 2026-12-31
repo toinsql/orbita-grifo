@@ -1,0 +1,65 @@
+name: Orbit screen sharing
+on:
+  push:
+    branches: [codex/orbit-screen-tests, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CHROMIUM: /usr/bin/google-chrome
+      ICE_SERVERS: '[]'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: node share-picker-test.mjs
+      - run: npm test
+        if: "!cancelled() && hashFiles('dist/index.html') != ''"
+      - run: npm run test:integration
+        if: "!cancelled() && hashFiles('dist/index.html') != ''"
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      VITE_CLIENT: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx --no-install vite build
+      - run: node --check desktop/ui/main.cjs
+      - run: node --check desktop/ui/share.cjs
+      - run: node share-picker-test.mjs
+        env:
+          CHROMIUM: 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile Android app and projection service
+        run: |
+          set -eu
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          for jar in okhttp3/okhttp/3.12.13/okhttp-3.12.13.jar okio/okio/1.17.5/okio-1.17.5.jar; do
+            curl -fsSLO "https://repo.maven.apache.org/maven2/com/squareup/$jar"
+          done
+          sed 's/orbitagrifo.cast/orbitagrifo.mobile/g' android/Cast.java > Cast.java
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          lib="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$lib:$bt/core-lambda-stubs.jar" -classpath 'okhttp-3.12.13.jar:okio-1.17.5.jar' -d classes phone/*.java Cast.java android/*.java
+          "$bt/aapt" package -f -M phone/AndroidManifest.xml -S phone/res -A phone/assets -I "$lib" -F unsigned.apk

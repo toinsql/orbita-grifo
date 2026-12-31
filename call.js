@@ -1,5 +1,5 @@
 import { io } from "socket.io-client";
-import { desktop, origin, profiles } from "./clients";
+import { origin, profiles } from "./clients";
 export const socket = io(origin, {
   path: "/api/room",
   addTrailingSlash: false,
@@ -19,13 +19,15 @@ let quality = 2;
 export function selectQuality(index) {
   quality = index;
 }
-async function tune(p) {
-  if (!desktop || !local[2] || p.pc.signalingState !== "stable") return;
-  const sender = p.slots[2]?.sender;
+function tune(p) {
+  if (!local[2] || p.pc.signalingState !== "stable") return;
+  return tuneScreen(p.slots[2]?.sender, quality);
+}
+export async function tuneScreen(sender, index) {
   if (!sender) return;
   const params = sender.getParameters();
   if (!params.encodings?.length) return;
-  const [, , fps, mbps] = profiles[quality];
+  const [, , fps, mbps] = profiles[index];
   Object.assign(params.encodings[0], {
     maxBitrate: mbps * 1000000,
     maxFramerate: fps,
@@ -38,6 +40,7 @@ async function tune(p) {
     console.warn("Ajuste automático de transmissão", e.name);
   }
 }
+const samples = new WeakMap();
 export async function shareInfo() {
   let lines = [];
   for (const p of peers.values()) {
@@ -47,15 +50,23 @@ export async function shareInfo() {
     }
     const stats = await p.slots[2]?.sender.getStats().catch(() => null);
     stats?.forEach((r) => {
-      if (r.type === "outbound-rtp" && r.frameWidth)
+      if (r.type === "outbound-rtp" && r.frameWidth) {
+        const prev = samples.get(p);
+        samples.set(p, r);
+        const rate = prev?.ssrc === r.ssrc && r.timestamp > prev?.timestamp &&
+          r.bytesSent >= prev.bytesSent
+          ? " · " + ((r.bytesSent - prev.bytesSent) * 8 /
+              (r.timestamp - prev.timestamp) / 1000).toFixed(1) + " Mbps"
+          : "";
         lines.push(
           r.frameWidth +
             "×" +
             r.frameHeight +
             " · " +
             Math.round(r.framesPerSecond || 0) +
-            " fps",
+            " fps" + rate,
         );
+      }
     });
   }
   return lines.join("  /  ") || "Aguardando conexão de mídia";
@@ -213,24 +224,49 @@ function encode(t, i) {
   v.playsInline = true;
   v.srcObject = stream;
   v.play().catch(() => {});
-  const timer = setInterval(
-    () => {
-      if (!v.videoWidth) return;
-      canvas.width = Math.min(v.videoWidth, i === 1 ? 320 : 960);
-      canvas.height = Math.round((canvas.width * v.videoHeight) / v.videoWidth);
-      canvas.getContext("2d").drawImage(v, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(
-        async (b) => {
-          if (b) send(await b.arrayBuffer());
-        },
-        "image/jpeg",
-        0.62,
-      );
-    },
-    i === 1 ? 100 : 140,
-  );
+  // Keep a single JPEG in flight. Slow down before video can queue behind audio.
+  const screen = i === 2;
+  const edge = screen ? Math.min(1280, profiles[quality][0]) : 320;
+  const kbps = screen ? Math.min(5000, profiles[quality][3] * 1000) : 1000;
+  let timer, stopped = false, compression = screen ? 0.78 : 0.62;
+  const jpeg = (q) => new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", q));
+  async function capture() {
+    if (stopped) return;
+    const started = performance.now();
+    let delay = 100;
+    try {
+      if (!v.videoWidth || !socket.connected || socket.io.engine.writeBuffer.length > 4) {
+        compression = Math.max(0.38, compression - 0.06);
+        return;
+      }
+      let scale = Math.min(1, edge / Math.max(v.videoWidth, v.videoHeight));
+      for (let attempt = 0; attempt < 3 && !stopped; attempt++) {
+        const w = Math.max(1, Math.round(v.videoWidth * scale));
+        const h = Math.max(1, Math.round(v.videoHeight * scale));
+        if (canvas.width !== w) canvas.width = w;
+        if (canvas.height !== h) canvas.height = h;
+        canvas.getContext("2d").drawImage(v, 0, 0, w, h);
+        const blob = await jpeg(compression);
+        if (!blob || stopped) return;
+        if (blob.size > 180000) {
+          scale *= 0.7;
+          compression = Math.max(0.38, compression - 0.12);
+          continue;
+        }
+        send(await blob.arrayBuffer());
+        delay = Math.max(100, (blob.size * 8) / kbps);
+        compression = Math.min(screen ? 0.82 : 0.62,
+          Math.max(0.38, compression + (delay > 140 ? -0.05 : 0.015)));
+        return;
+      }
+    } finally {
+      if (!stopped) timer = setTimeout(capture, Math.max(10, delay - (performance.now() - started)));
+    }
+  }
+  timer = setTimeout(capture, 100);
   return () => {
-    clearInterval(timer);
+    stopped = true;
+    clearTimeout(timer);
     v.pause();
     v.srcObject = null;
   };

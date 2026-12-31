@@ -27,7 +27,7 @@ if (desktop) {
   ping();
   setInterval(ping, 12000);
 }
-export function constraints(index) {
+export function constraints(index = 1) {
   const [width, height, frameRate] = profiles[index];
   const range = (n) => ({ ideal: n, max: n });
   return {
@@ -36,7 +36,17 @@ export function constraints(index) {
       height: range(height),
       frameRate: range(frameRate),
     },
-    audio: true,
+    selfBrowserSurface: "exclude",
+    surfaceSwitching: "exclude",
+    systemAudio: "exclude",
+    audio: {
+      restrictOwnAudio: true,
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      channelCount: 2,
+      sampleRate: 48000,
+    },
   };
 }
 export function parseInvite(raw) {
