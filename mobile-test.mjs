@@ -19,6 +19,10 @@ try {
     }),
   );
   await phone.goto(url+"/?grupo="+crypto.randomUUID());await phone.locator(".lobby").getByText("Cine Club").click();
+  const viewer = await browser.newPage();
+  await viewer.goto(phone.url());
+  await viewer.locator(".lobby").getByText("Cine Club").click();
+  await viewer.waitForSelector(".me");
   await phone.locator(".hero button").last().click();
   const apk = await phone.evaluate(async () =>
     Array.from(
@@ -70,7 +74,9 @@ try {
       .split(",")[1];
     window.first.send("42" + JSON.stringify(["castFrame", frame]));
   }, code);
-  await phone.waitForFunction(
+  await phone.locator(".presenting").waitFor();
+  assert.equal(await phone.locator(".phoneScreen").count(), 0);
+  await viewer.waitForFunction(
     () => document.querySelector(".phoneScreen")?.naturalWidth > 0,
   );
 

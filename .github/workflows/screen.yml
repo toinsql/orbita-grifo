@@ -49,6 +49,7 @@ jobs:
       - run: npx --no-install vite build
       - run: node --check desktop/ui/main.cjs
       - run: node --check desktop/ui/share.cjs
+      - run: node desktop/share-test.cjs
       - run: node .github/report.cjs node share-picker-test.mjs
         env:
           CHROMIUM: 'C:\Program Files\Google\Chrome\Application\chrome.exe'

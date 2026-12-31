@@ -234,7 +234,7 @@ io.on("connection", (s) => {
       last = Date.now();
       for (const id of Object.keys(room.people)) {
         const dst = io.sockets.sockets.get(id);
-        if (dst && !dst.data.noVideo)
+        if (id !== owner && dst && !dst.data.noVideo)
           dst.volatile.emit("castImage", owner, data);
       }
     });

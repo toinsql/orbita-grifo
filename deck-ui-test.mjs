@@ -52,6 +52,7 @@ try {
   await b.screenshot({ path: "test-output/sky32mobile.png" });
   await b.getByTitle("Próxima", { exact: true }).click();
   await a.getByText("● AO VIVO").waitFor();
+  await b.getByText("● AO VIVO").waitFor();
   assert.equal(await b.getByTitle("Avançar 10 segundos").count(), 0);
   await a.getByText("Adicionar", { exact: true }).click();
   await a.getByTitle("Bot de música").click();

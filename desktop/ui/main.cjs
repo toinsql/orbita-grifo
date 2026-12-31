@@ -90,9 +90,8 @@ function finish(id, withAudio) {
   const video = sources.find((x) => x.id === id);
   if (!video) return cancel(cb);
   const settings = { video };
-  share.prepare(video, apps, withAudio);
   try {
-    if (process.platform === "win32") win.setContentProtection(true);
+    share.prepare(win, video, apps, withAudio);
     cb(settings);
   } catch (error) {
     console.error(error.message);
@@ -100,12 +99,19 @@ function finish(id, withAudio) {
 }
 function setup() {
   const ses = session.defaultSession;
+  // NVENC streams bypass Electron's source picker. Protect before the first frame.
+  const nativeFilter = { urls: ["http://127.0.0.1/*"] };
+  ses.webRequest.onCompleted(nativeFilter, (d) => share.nativeEnd(win, d.id));
+  ses.webRequest.onErrorOccurred(nativeFilter, (d) => share.nativeEnd(win, d.id));
   // Only the app window receives the per-launch credential for the Rust backend.
   ses.webRequest.onBeforeSendHeaders(
     { urls: ["http://127.0.0.1/*"] },
     (d, done) => {
-      if (local(d.url) && d.webContentsId === win?.webContents.id)
+      if (local(d.url) && d.webContentsId === win?.webContents.id) {
+        if (d.url === origin + "/capture" && d.method === "POST")
+          share.nativeStart(win, d.id);
         d.requestHeaders["X-Orbita-Session"] = token;
+      }
       done({ requestHeaders: d.requestHeaders });
     },
   );
@@ -279,6 +285,7 @@ function setup() {
   share.setup(win, local);
   const wc = win.webContents;
   wc.on("did-finish-load", deliver);
+  wc.on("render-process-gone", () => share.reset(win));
   wc.setWindowOpenHandler(() => ({ action: "deny" }));
   for (const event of ["will-navigate", "will-redirect"])
     wc.on(event, (e, url) => {
@@ -289,6 +296,7 @@ function setup() {
     if (main && !inPlace) {
       rendererReady = false;
       finish();
+      share.reset(win);
     }
   });
   win.once("ready-to-show", () => win.show());

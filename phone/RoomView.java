@@ -184,14 +184,15 @@ final class RoomView extends View {
     }
     if (!tv.isEmpty()) {
       if (!type.isEmpty() || full) box(c, tv, 0, 0xff080710);
-      if (screen != null && !type.isEmpty() && !type.equals("youtube")) pic(c, screen, tv, true);
+      boolean presenting = type.equals("android") && a.myId().equals(a.owner());
+      if (!presenting && screen != null && !type.isEmpty() && !type.equals("youtube")) pic(c, screen, tv, true);
       else {
         float size = Math.min(a.dp(22), tv.height() * .17f);
         label(
             c,
             type.isEmpty()
                 ? "Assistir juntos"
-                : type.equals("youtube") ? "YouTube" : "Recebendo tela…",
+                : presenting ? "Transmitindo sua tela" : type.equals("youtube") ? "YouTube" : "Recebendo tela…",
             tv.centerX(),
             tv.centerY() - size * .5f,
             size,
@@ -201,7 +202,7 @@ final class RoomView extends View {
             c,
             type.isEmpty()
                 ? "Toque para escolher"
-                : type.equals("youtube") ? "Abrir no app YouTube" : "Toque para ampliar",
+                : presenting ? "Prévia oculta para evitar repetição" : type.equals("youtube") ? "Abrir no app YouTube" : "Toque para ampliar",
             tv.centerX(),
             tv.centerY() + size * .83f,
             size * .66f,

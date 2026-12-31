@@ -361,6 +361,20 @@ canvas {
     0 1.6cqw 2cqw 1cqw #0c051e99;
   border-radius: 4px;
 }
+.presenting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 5px;
+  text-align: center;
+  background: radial-gradient(ellipse at top, #27344e, #10121c);
+  color: #edf4ff;
+  font-size: clamp(11px, 1.4cqw, 18px);
+}
+.presenting svg { color: #79d4ff; }
+.presenting span { color: #bfcae0; font-size: .85em; }
 .screen canvas,
 .hero,
 .player,

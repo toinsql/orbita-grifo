@@ -84,6 +84,8 @@ try {
   await b.waitForFunction(
     () => document.querySelector(".screen video")?.videoWidth > 0,
   );
+  await a.locator(".presenting").waitFor();
+  if (await a.locator(".screen video").count()) throw Error("Recursive preview");
   console.log("screen ok");
   await b.getByTitle("Chat da sala").click();
   const input = a.locator(".chat input[type=file]");

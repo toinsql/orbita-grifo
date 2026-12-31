@@ -47,7 +47,7 @@ Abra o aplicativo completo e escolha Chamada direta. Um participante gera um con
 
 ## Som e tela
 
-No Windows completo, escolha uma fonte e marque em **Áudio por aplicativo** somente os programas que poderão ser ouvidos. Deixe a captura geral desligada. Cada seleção inclui subprocessos, por isso várias abas do navegador podem entrar juntas. Não selecione simultaneamente processos pai e filho. Aplicativos protegidos podem ficar sem áudio. A captura por processo requer Windows compatível com process loopback, build 20348 ou superior. Na Lite, selecione a fonte de som separadamente e use **Trocar fonte** para aplicar.
+No Windows completo, escolha uma fonte e marque em **Áudio por aplicativo** somente os programas que poderão ser ouvidos. Para inverter a lista, ative **Marcar apps para excluir do áudio**. Até oito processos listados e não marcados serão ouvidos. O Orbit fica fora da lista. Para esconder outras janelas da imagem, compartilhe somente a janela desejada. Cada seleção inclui subprocessos, por isso várias abas do navegador podem entrar juntas. Não selecione simultaneamente processos pai e filho. Aplicativos protegidos podem ficar sem áudio. A captura por processo requer Windows compatível com process loopback, build 20348 ou superior. Na Lite, selecione a fonte de som separadamente e use **Trocar fonte** para aplicar.
 
 Troque tela ou qualidade com o botão de setas no vídeo. O controle de volume fica em Participantes. Para permitir desenhos, o apresentador abre Participantes e autoriza uma pessoa por vez. Compartilhando um monitor inteiro no Windows completo, os traços também aparecem sobre o monitor. O botão Limpar fica no lápis. Não há acesso ao teclado ou ao mouse do apresentador.
 
@@ -62,11 +62,11 @@ O serviço gratuito do Render pode levar um minuto para despertar. Compartilhe o
 
 ## Compartilhar tela no PC
 
-Selecione **Compartilhar tela**, escolha a qualidade e confirme a tela ou janela. O padrão é 1080p a 60 fps. O perfil máximo solicita 3840 × 2160 a 120 fps. O indicador no telão exibe a resolução e a taxa de quadros codificada por conexão direta quando o WebRTC fornece esses dados. O receptor pode exibir menos quadros.
+Selecione **Compartilhar tela**, escolha a qualidade e confirme a tela ou janela. O padrão inicial é 1080p a 60 fps no desktop completo e 30 fps no navegador. O perfil máximo solicita 3840 × 2160 a 120 fps. O indicador no telão exibe a resolução, o bitrate e os quadros por segundo por conexão direta quando o WebRTC fornece esses dados. O receptor pode exibir menos quadros.
 
 Para o perfil máximo, use monitor configurado em 4K e pelo menos 120 Hz, captura e codificação aceleradas, GPU compatível e conexão rápida. O limite solicitado ao codificador é de 90 Mbit/s por participante nesse perfil. O uso de upload aumenta com cada pessoa na sala. O aplicativo, o sistema, a rede e o aparelho receptor podem reduzir resolução e taxa. Se houver travamentos, experimente 1080p a 60 fps ou 720p a 30 fps.
 
-O modo **Via servidor** entra em ação quando a conexão direta falha. Nesse modo o servidor processa áudio e imagens, a transmissão é limitada a 960 pixels de largura e cerca de 7 fps e não há criptografia de ponta a ponta.
+O modo **Via servidor** entra em ação quando a conexão direta falha. Nesse modo o servidor processa áudio e imagens, a transmissão é limitada a 1280 pixels no lado maior e até 10 fps e não há criptografia de ponta a ponta.
 
 ### Captura NVIDIA experimental no Windows
 
@@ -74,7 +74,11 @@ Opcionalmente instale uma versão confiável do FFmpeg com ddagrab e h264_nvenc 
 
 ## Compartilhar tela no Android
 
-Toque em **Compartilhar tela** e confirme a captura pelo Android. Prefira um único aplicativo quando disponível. As imagens passam pelo servidor com resolução reduzida e sem áudio interno. Para parar, use **Parar** na notificação do Android ou encerre a transmissão no telão.
+No app Android, toque em **Compartilhar tela**. Escolha Economia (854 px, 1,5 Mbps), Equilibrada (1280 px, 4 Mbps) ou Detalhes (1920 px, 7 Mbps). São limites para o lado maior e para o envio de imagens pelo servidor. O ritmo se adapta ao tamanho dos quadros e à fila de envio, até 10 fps.
+
+Use **Só imagem** ou **Escolher áudio**. Apenas mídia e jogos dos apps marcados podem ser ouvidos, inclusive em segundo plano. O Android pede permissão de gravação. O microfone continua independente. O Orbit é excluído e alguns apps não permitem captura. Apps que compartilham o mesmo identificador do Android compartilham uma seleção.
+
+Confirme a captura no sistema. Prefira um único aplicativo quando disponível. A seleção de áudio não oculta janelas. A tela inteira pode mostrar notificações e outros aplicativos. A janela principal do Orbit fica protegida enquanto a projeção está ativa. O auxiliar legado transmite só imagem. Para parar, use **Parar** na notificação do Android ou encerre a transmissão no telão.
 
 
 ## Chamadas no Android 3.2

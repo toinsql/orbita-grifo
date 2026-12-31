@@ -27,7 +27,22 @@ exports.apps = () => {
     return [];
   }
 };
-exports.prepare = (source, apps, options) => {
+const nativeStreams = new Set();
+let sharing = false;
+function protect(win) {
+  if (process.platform === "win32" && win && !win.isDestroyed())
+    win.setContentProtection(sharing || nativeStreams.size > 0);
+}
+exports.nativeStart = (win, id) => {
+  nativeStreams.add(id);
+  protect(win);
+};
+exports.nativeEnd = (win, id) => {
+  if (nativeStreams.delete(id)) protect(win);
+};
+exports.prepare = (win, source, apps, options) => {
+  sharing = true;
+  protect(win);
   selected = {
     display: source.display_id,
     apps: apps
@@ -44,7 +59,12 @@ function stop() {
   overlay?.destroy();
   overlay = null;
 }
-exports.stop = stop;
+exports.reset = (win) => {
+  selected = null;
+  sharing = false;
+  stop();
+  protect(win);
+};
 exports.setup = (win, local) => {
   const valid = (e) =>
     !win.isDestroyed() &&
@@ -53,7 +73,11 @@ exports.setup = (win, local) => {
   ipcMain.on("share:end", (e) => {
     if (valid(e)) {
       stop();
-      if (process.platform === "win32" && !selected) win.setContentProtection(false);
+      // A replacement picker can already have granted the next stream.
+      if (!selected) {
+        sharing = false;
+        protect(win);
+      }
     }
   });
   ipcMain.on("share:start", (e) => {

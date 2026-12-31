@@ -347,7 +347,7 @@ public class Main extends Activity implements RoomLink.Listener {
   public void event(RoomLink client, String key, JSONArray a) {
     if (client != link) return;
     if (key.equals("castImage")) {
-      if (sleeping) return;
+      if (sleeping || client.id.equals(a.optString(1))) return;
       String b = a.optString(2);
       if (b.length() <= 200000)
         try {

@@ -1031,6 +1031,12 @@ function App() {
                           </div>
                         </div>
                       </>
+                    ) : media.owner === id && ["screen", "android"].includes(media.type) ? (
+                      <div className="presenting" role="status">
+                        <MonitorUp />
+                        <strong>Você está compartilhando</strong>
+                        <span>Prévia oculta para evitar repetição</span>
+                      </div>
                     ) : media.type === "android" ? (
                       <PhoneScreen owner={media.owner} />
                     ) : media.type === "screen" ? (
@@ -1051,7 +1057,7 @@ function App() {
                           <RefreshCw />
                         </Btn>
                       )}
-                      {media?.type === "screen" &&
+                      {media?.type === "screen" && media.owner !== id &&
                         document.pictureInPictureEnabled && (
                           <Btn
                             label="Janela flutuante"
