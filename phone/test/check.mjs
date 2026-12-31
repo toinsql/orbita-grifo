@@ -97,6 +97,7 @@ try {
   );
   console.log("PC received Android 611 Hz, camera and decoded chat photo");
   await page.locator(".hero button").last().click();
+  await page.getByText("Escolher tela ou janela").click();
   assert.equal((await finished)[0], 0);
 } finally {
   peer?.kill();

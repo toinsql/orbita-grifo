@@ -11,6 +11,12 @@
  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+ <queries>
+  <intent>
+   <action android:name="android.intent.action.MAIN"/>
+   <category android:name="android.intent.category.LAUNCHER"/>
+  </intent>
+ </queries>
  <application android:icon="@drawable/planet" android:label="Orbit" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false">
   <activity android:launchMode="singleTask" android:supportsPictureInPicture="true" android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize" android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

@@ -49,6 +49,7 @@ try {
       navigator.mediaDevices.getUserMedia = async (options) =>
         options.audio && !options.video ? tone(440) : capture(options);
       navigator.mediaDevices.getDisplayMedia = async (options) => {
+        window.shareOptions = options;
         const stream = await capture({ video: true });
         if (options.audio)
           stream.addTrack((await tone(880)).getAudioTracks()[0]);
@@ -89,11 +90,25 @@ try {
     window.sounds().some((f) => Math.abs(440 - f) < 20),
   );
   await host.locator(".controls button").nth(2).click();
+  await host.locator(".quality button").first().click();
   await host.getByText("Escolher tela ou janela").click();
+  const options = await host.evaluate(() => window.shareOptions);
+  assert.equal(options.selfBrowserSurface, "exclude");
+  assert.equal(options.systemAudio, "exclude");
+  assert.equal(options.audio.restrictOwnAudio, true);
+  assert.equal(options.video.width.max, 1280);
+  assert.equal(options.video.frameRate.max, 30);
   await guest.waitForFunction(() =>
     [440, 880].every((hz) =>
       window.sounds().some((f) => Math.abs(hz - f) < 20),
     ),
+  );
+  await host.waitForFunction(() =>
+    window.connections.some((pc) => pc.getSenders().some((sender) =>
+      sender.track?.kind === "video" &&
+      sender.getParameters().encodings.some((encoding) =>
+        encoding.maxBitrate === 4000000 && encoding.maxFramerate === 30),
+    )),
   );
   const info = await guest.evaluate(async () => {
     const peer = window.connections.find(

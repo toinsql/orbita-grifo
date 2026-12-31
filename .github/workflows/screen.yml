@@ -25,6 +25,16 @@ jobs:
         if: "!cancelled() && hashFiles('dist/index.html') != ''"
       - run: node .github/report.cjs npm run test:integration
         if: "!cancelled() && hashFiles('dist/index.html') != ''"
+      - name: Exchange screen video, microphone and app audio with the Android Java client
+        run: |
+          curl -fsSL https://repo.maven.apache.org/maven2/org/json/json/20250107/json-20250107.jar -o json.jar
+          for jar in okhttp3/okhttp/3.12.13/okhttp-3.12.13.jar okio/okio/1.17.5/okio-1.17.5.jar; do
+            curl -fsSLO "https://repo.maven.apache.org/maven2/com/squareup/$jar"
+          done
+          mkdir -p phone/out/jvm
+          export CP="phone/out/jvm:json.jar:okhttp-3.12.13.jar:okio-1.17.5.jar"
+          javac -cp "$CP" -d phone/out/jvm phone/RoomLink.java phone/ChatImage.java phone/test/Peer.java
+          node .github/report.cjs node integration.mjs phone/test/check
   windows:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -63,3 +73,8 @@ jobs:
           lib="$ANDROID_HOME/platforms/android-35/android.jar"
           node .github/report.cjs javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$lib:$bt/core-lambda-stubs.jar" -classpath 'okhttp-3.12.13.jar:okio-1.17.5.jar' -d classes phone/*.java Cast.java android/*.java
           node .github/report.cjs "$bt/aapt" package -f -M phone/AndroidManifest.xml -S phone/res -A phone/assets -I "$lib" -F unsigned.apk
+          mkdir dex
+          node .github/report.cjs "$bt/d8" --min-api 29 --lib "$lib" --output dex $(find classes/app/vercel/orbitagrifo/mobile -name '*.class') okhttp-3.12.13.jar okio-1.17.5.jar
+          zip -j unsigned.apk dex/*.dex
+          "$bt/zipalign" -f 4 unsigned.apk aligned.apk
+          "$bt/aapt" dump badging aligned.apk

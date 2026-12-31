@@ -47,6 +47,8 @@ public class Cast extends Service {
         public void onStop(){stopSelf();}
         public void onCapturedContentResize(int w,int h){if(display!=null&&!done&&w>0&&h>0)resize(w,h);}
       },main);
+      int[] playback=i.getIntArrayExtra("playback");
+      if(playback!=null && playback.length>0 && stopped!=null) startPlayback(playback);
       worker=new HandlerThread("Frames");worker.start();
       DisplayMetrics dm=getResources().getDisplayMetrics();
       resize(dm.widthPixels,dm.heightPixels);
@@ -65,6 +67,51 @@ public class Cast extends Service {
     }catch(Exception e){fail("Não foi possível iniciar a captura.");}
     return START_NOT_STICKY;
   }
+  void startPlayback(int[] uids) {
+    new Thread(() -> {
+      AudioRecord input=null;
+      try {
+        AudioPlaybackCaptureConfiguration.Builder config =
+            new AudioPlaybackCaptureConfiguration.Builder(projection)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                .addMatchingUsage(AudioAttributes.USAGE_GAME);
+        for(int uid:uids) {
+          if(uid<10000 || uid==android.os.Process.myUid()) throw new IllegalArgumentException();
+          config.addMatchingUid(uid);
+        }
+        AudioFormat format = new AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(48000)
+            .setChannelMask(AudioFormat.CHANNEL_IN_MONO).build();
+        input=new AudioRecord.Builder().setAudioFormat(format)
+            .setAudioPlaybackCaptureConfig(config.build())
+            .setBufferSizeInBytes(Math.max(16384, AudioRecord.getMinBufferSize(
+                48000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT))).build();
+        input.startRecording();
+        while(!done) {
+          byte[] pcm=new byte[4096];
+          for(int offset=0;offset<pcm.length && !done;) {
+            int count=input.read(pcm,offset,pcm.length-offset);
+            if(count<=0) throw new IllegalStateException();
+            offset+=count;
+          }
+          if(paired && !done) {
+            Bundle data=new Bundle();
+            data.putByteArray("pcm",pcm);
+            stopped.send(1,data);
+          }
+        }
+      } catch(RuntimeException e) {
+        main.post(() -> {
+          if(!done) Toast.makeText(this,"Áudio dos apps indisponível. Transmitindo só imagem.",
+              Toast.LENGTH_LONG).show();
+        });
+      } finally {
+        if(input!=null) input.release();
+      }
+    },"Orbit playback").start();
+  }
+
   void resize(int width,int height){
     float factor=Math.min(1f,(float)maxEdge/Math.max(width,height));
     int w=Math.max(2,Math.round(width*factor)),h=Math.max(2,Math.round(height*factor));

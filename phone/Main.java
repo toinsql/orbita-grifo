@@ -746,6 +746,49 @@ public class Main extends Activity implements RoomLink.Listener {
   int shareProfile = 1;
   int projectionSession;
 
+  int[] playbackApps = new int[0];
+
+  void requestProjection() {
+    if (!ready() || waiting) return;
+    if (playbackApps.length > 0 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+        != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 36);
+      return;
+    }
+    waiting = true;
+    link.emit("castTicket");
+  }
+
+  void choosePlayback() {
+    // Capture by UID, never the system mix. Apps sharing a UID share one checkbox.
+    PackageManager pm = getPackageManager();
+    Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+    Map<Integer, String> apps = new HashMap<>();
+    for (android.content.pm.ResolveInfo info : pm.queryIntentActivities(launcher, 0)) {
+      android.content.pm.ApplicationInfo app = info.activityInfo.applicationInfo;
+      if (app.uid == android.os.Process.myUid() || app.uid < 10000
+          || app.packageName.startsWith("app.vercel.orbitagrifo.")) continue;
+      apps.put(app.uid, app.loadLabel(pm).toString() + " · " + app.packageName);
+    }
+    List<Integer> ids = new ArrayList<>(apps.keySet());
+    ids.sort((a, b) -> apps.get(a).compareToIgnoreCase(apps.get(b)));
+    String[] labels = new String[ids.size()];
+    boolean[] checked = new boolean[ids.size()];
+    for (int i = 0; i < labels.length; i++) labels[i] = apps.get(ids.get(i));
+    new AlertDialog.Builder(this)
+        .setTitle("Áudio · deixe desmarcado para excluir")
+        .setMultiChoiceItems(labels, checked, (dialog, index, on) -> checked[index] = on)
+        .setPositiveButton("Continuar", (dialog, which) -> {
+          ArrayList<Integer> selected = new ArrayList<>();
+          for (int i = 0; i < checked.length; i++) if (checked[i]) selected.add(ids.get(i));
+          playbackApps = new int[selected.size()];
+          for (int i = 0; i < selected.size(); i++) playbackApps[i] = selected.get(i);
+          requestProjection();
+        })
+        .setNegativeButton("Cancelar", null)
+        .show();
+  }
+
   void shareScreen() {
     if (!ready() || waiting) return;
     if (myId().equals(owner())) {
@@ -769,14 +812,14 @@ public class Main extends Activity implements RoomLink.Listener {
               if (ready()) {
                 new AlertDialog.Builder(this)
                     .setTitle("Escolha o que mostrar")
-                    .setMessage("A janela do Orbit fica protegida. Não enviamos áudio interno. "
+                    .setMessage("O Orbit fica protegido e sem áudio na captura. Só o som de mídia ou jogos dos apps marcados pode entrar, mesmo em segundo plano. Alguns apps bloqueiam a gravação. "
                         + "Para ocultar os outros apps, escolha um único aplicativo no seletor "
                         + "do Android, se disponível. Na tela inteira, outros apps e notificações "
                         + "podem aparecer para todos na sala.")
-                    .setPositiveButton("Escolher tela", (dialog, button) -> {
-                      if (!ready() || waiting) return;
-                      waiting = true;
-                      link.emit("castTicket");
+                    .setPositiveButton("Escolher áudio", (dialog, button) -> choosePlayback())
+                    .setNeutralButton("Só imagem", (dialog, button) -> {
+                      playbackApps = new int[0];
+                      requestProjection();
                     })
                     .setNegativeButton("Cancelar", null)
                     .show();
@@ -796,6 +839,12 @@ public class Main extends Activity implements RoomLink.Listener {
   public void onRequestPermissionsResult(int code, String[] requested, int[] results) {
     super.onRequestPermissionsResult(code, requested, results);
     if (code == 35) return;
+    if (code == 36) {
+      if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED)
+        requestProjection();
+      else note("Sem permissão de áudio. Escolha Só imagem para continuar.");
+      return;
+    }
     if (code == 22) {
       capture();
       return;
@@ -844,15 +893,22 @@ public class Main extends Activity implements RoomLink.Listener {
     if (result == RESULT_OK && data != null && token != null && ready()) {
       int session = ++projectionSession;
       getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+      RoomLink audience = link;
       ResultReceiver stopped = new ResultReceiver(main) {
         @Override protected void onReceiveResult(int code, Bundle extras) {
-          if (!destroyed && session == projectionSession)
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+          if (destroyed || session != projectionSession) return;
+          if (code == 0) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+          if (code == 1 && link == audience && media != null
+              && "android".equals(media.optString("type")) && audience.id.equals(owner())) {
+            byte[] block = extras.getByteArray("pcm");
+            if (block != null && block.length == 4096) audience.sendMedia(3, block);
+          }
         }
       };
       try {
         startForegroundService(new Intent(this, Cast.class)
             .putExtra("ticket", token).putExtra("capture", data)
+            .putExtra("playback", playbackApps)
             .putExtra("profile", shareProfile).putExtra("stopped", stopped));
       } catch (RuntimeException error) {
         stopped.send(0, null);

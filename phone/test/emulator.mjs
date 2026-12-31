@@ -151,6 +151,7 @@ try {
   console.log("Photo opened in the native viewer");
   await tap("Chat");
   await pc.getByTitle("Compartilhar tela").click();
+  await pc.getByText("Escolher tela ou janela").click();
   await pc.waitForSelector(".screen video");
   await delay(4000);
   screenshot("screen");
